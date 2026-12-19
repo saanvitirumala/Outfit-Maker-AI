@@ -1,0 +1,14 @@
+[
+    {
+        "name": "Leather Jacket",
+        "category": "jacket",
+        "color": "black",
+        "season": "fall"
+    },
+    {
+        "name": "Jacket",
+        "category": "jacket",
+        "color": "red",
+        "season": "winter"
+    }
+]
