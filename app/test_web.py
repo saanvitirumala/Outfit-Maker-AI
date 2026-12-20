@@ -1,6 +1,7 @@
 import web
 
-from closet import Closet, Garment
+from closet import Garment
+from database import add_garment, init_db
 from web import app
 
 
@@ -21,11 +22,10 @@ def test_health_returns_ok_json():
 
 
 def test_closet_page_lists_garments(tmp_path, monkeypatch):
-    path = tmp_path / "closet.json"
-    closet = Closet()
-    closet.add(Garment("White tee", "top", "white", "summer"))
-    closet.save(path)
-    monkeypatch.setattr(web, "CLOSET_PATH", path)
+    path = tmp_path / "test.db"
+    init_db(path)
+    add_garment(path, Garment("White tee", "top", "white", "summer"))
+    monkeypatch.setattr(web, "DATABASE_PATH", path)
 
     response = app.test_client().get("/closet")
 
@@ -34,7 +34,7 @@ def test_closet_page_lists_garments(tmp_path, monkeypatch):
 
 
 def test_closet_page_shows_empty_message(tmp_path, monkeypatch):
-    monkeypatch.setattr(web, "CLOSET_PATH", tmp_path / "missing.json")
+    monkeypatch.setattr(web, "DATABASE_PATH", tmp_path / "missing.db")
 
     response = app.test_client().get("/closet")
 
@@ -42,11 +42,10 @@ def test_closet_page_shows_empty_message(tmp_path, monkeypatch):
 
 
 def test_closet_page_escapes_html(tmp_path, monkeypatch):
-    path = tmp_path / "closet.json"
-    closet = Closet()
-    closet.add(Garment("<b>Bold</b>", "top", "white", "summer"))
-    closet.save(path)
-    monkeypatch.setattr(web, "CLOSET_PATH", path)
+    path = tmp_path / "test.db"
+    init_db(path)
+    add_garment(path, Garment("<b>Bold</b>", "top", "white", "summer"))
+    monkeypatch.setattr(web, "DATABASE_PATH", path)
 
     response = app.test_client().get("/closet")
 

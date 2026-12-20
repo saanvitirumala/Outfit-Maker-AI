@@ -2,7 +2,7 @@ import json
 import sqlite3
 from contextlib import closing
 
-from closet import Garment
+from closet import Closet, Garment
 
 
 def init_db(path):
@@ -62,3 +62,22 @@ def all_garments(path):
         )
         for row in rows
     ]
+
+
+def load_closet(path):
+    init_db(path)
+    closet = Closet()
+    for garment in all_garments(path):
+        closet.add(garment)
+    return closet
+
+
+def import_json_closet(json_path, db_path):
+    init_db(db_path)
+    if all_garments(db_path):
+        return 0
+
+    closet = Closet.load(json_path)
+    for garment in closet.garments:
+        add_garment(db_path, garment)
+    return len(closet.garments)

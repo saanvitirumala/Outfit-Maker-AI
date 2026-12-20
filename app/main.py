@@ -1,4 +1,5 @@
 import json
+import sqlite3
 from pathlib import Path
 
 from closet import (
@@ -10,10 +11,11 @@ from closet import (
     parse_modes,
 )
 from outfits import build_outfit, explain_no_outfit, format_outfit
+from database import add_garment as save_garment, load_closet
 
 
 BASE_DIR = Path(__file__).parent
-CLOSET_PATH = BASE_DIR / "closet.json"
+DATABASE_PATH = BASE_DIR / "closet.db"
 
 BOLD = "\033[1m"
 CYAN = "\033[96m"
@@ -75,8 +77,9 @@ def add_garment(closet):
     season = get_required("Season: ")
     modes = get_modes(closet)
 
-    closet.add(Garment(name, category, color, season, modes=modes))
-    closet.save(CLOSET_PATH)
+    garment = Garment(name, category, color, season, modes=modes)
+    closet.add(garment)
+    save_garment(DATABASE_PATH, garment)
     print("Garment added.")
 
 
@@ -171,9 +174,9 @@ def display_menu():
 # Repeat the menu until the user chooses quit.
 def main():
     try:
-        closet = Closet.load(CLOSET_PATH)
-    except json.JSONDecodeError as error:
-        print(f"Could not load closet: invalid JSON in {CLOSET_PATH}.")
+        closet = load_closet(DATABASE_PATH)
+    except (sqlite3.DatabaseError, json.JSONDecodeError) as error:
+        print(f"Could not load closet: invalid database at {DATABASE_PATH}.")
         print(error)
         return
 

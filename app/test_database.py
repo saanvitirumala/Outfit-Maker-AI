@@ -1,5 +1,11 @@
-from closet import Garment
-from database import add_garment, all_garments, init_db
+from closet import Closet, Garment
+from database import (
+    add_garment,
+    all_garments,
+    import_json_closet,
+    init_db,
+    load_closet,
+)
 
 
 def test_new_database_has_no_garments(tmp_path):
@@ -82,3 +88,65 @@ def test_special_characters_are_stored_safely(tmp_path):
     add_garment(path, Garment("Black jeans", "bottom", "black", "all"))
 
     assert len(all_garments(path)) == 2
+
+
+def test_load_closet_on_new_path_is_empty(tmp_path):
+    closet = load_closet(tmp_path / "new.db")
+
+    assert closet.garments == []
+
+
+def test_load_closet_returns_stored_garments(tmp_path):
+    path = tmp_path / "test.db"
+    first = Garment("White tee", "top", "white", "summer")
+    second = Garment("Blue jeans", "bottom", "blue", "all")
+    init_db(path)
+    add_garment(path, first)
+    add_garment(path, second)
+
+    closet = load_closet(path)
+
+    assert [garment.to_dict() for garment in closet.garments] == [
+        first.to_dict(),
+        second.to_dict(),
+    ]
+
+
+def test_import_json_closet_copies_garments(tmp_path):
+    json_path = tmp_path / "closet.json"
+    db_path = tmp_path / "test.db"
+    original = Closet()
+    original.add(Garment("White tee", "top", "white", "summer"))
+    original.add(Garment("Blue jeans", "bottom", "blue", "all"))
+    original.save(json_path)
+
+    imported = import_json_closet(json_path, db_path)
+
+    assert imported == 2
+    assert [
+        garment.to_dict() for garment in load_closet(db_path).garments
+    ] == [garment.to_dict() for garment in original.garments]
+
+
+def test_import_runs_only_once(tmp_path):
+    json_path = tmp_path / "closet.json"
+    db_path = tmp_path / "test.db"
+    original = Closet()
+    original.add(Garment("White tee", "top", "white", "summer"))
+    original.add(Garment("Blue jeans", "bottom", "blue", "all"))
+    original.save(json_path)
+    import_json_closet(json_path, db_path)
+
+    imported = import_json_closet(json_path, db_path)
+
+    assert imported == 0
+    assert len(load_closet(db_path).garments) == 2
+
+
+def test_import_missing_json_returns_zero(tmp_path):
+    imported = import_json_closet(
+        tmp_path / "missing.json",
+        tmp_path / "test.db",
+    )
+
+    assert imported == 0

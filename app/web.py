@@ -2,11 +2,11 @@ from pathlib import Path
 
 from flask import Flask, render_template
 
-from closet import Closet
+from database import load_closet
 
 
 app = Flask(__name__)
-CLOSET_PATH = Path(__file__).parent / "closet.json"
+DATABASE_PATH = Path(__file__).parent / "closet.db"
 
 
 @app.route("/")
@@ -21,5 +21,5 @@ def health():
 
 @app.route("/closet")
 def closet_page():
-    closet = Closet.load(CLOSET_PATH)
+    closet = load_closet(DATABASE_PATH)
     return render_template("closet.html", garments=closet.garments)
