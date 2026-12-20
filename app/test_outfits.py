@@ -1,7 +1,13 @@
 import random
 
 from closet import Closet, Garment
-from outfits import build_outfit, colors_clash, is_valid_outfit
+from outfits import (
+    build_outfit,
+    colors_clash,
+    explain_no_outfit,
+    is_valid_outfit,
+    missing_slots,
+)
 
 
 # Build a wardrobe with casual garments and a formal top decoy.
@@ -173,3 +179,30 @@ def test_build_outfit_returns_none_when_every_combination_clashes():
     )
 
     assert build_outfit(closet, "casual") is None
+
+
+def test_missing_slots_lists_empty_slots():
+    assert missing_slots(make_wardrobe(), "formal") == ["bottom", "shoes"]
+
+
+def test_missing_slots_empty_when_outfit_possible():
+    assert missing_slots(make_wardrobe(), "casual") == []
+
+
+def test_explain_names_missing_slots():
+    explanation = explain_no_outfit(make_wardrobe(), "formal")
+
+    assert "shoes" in explanation
+
+
+def test_explain_mentions_clash():
+    closet = Closet()
+    closet.add(Garment("Red tee", "top", "red", "all", modes=["casual"]))
+    closet.add(Garment("Green jeans", "bottom", "green", "all", modes=["casual"]))
+    closet.add(
+        Garment("Black sneakers", "shoes", "black", "all", modes=["casual"])
+    )
+
+    explanation = explain_no_outfit(closet, "casual")
+
+    assert "clash" in explanation
