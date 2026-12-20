@@ -1,10 +1,21 @@
+import random
+
 from closet import Closet, Garment
-from outfits import build_outfit
+from outfits import build_outfit, colors_clash, is_valid_outfit
 
 
 # Build a wardrobe with casual garments and a formal top decoy.
 def make_wardrobe():
     closet = Closet()
+    closet.add(
+        Garment(
+            "Black dress shirt",
+            "top",
+            "black",
+            "all",
+            modes=["formal"],
+        )
+    )
     closet.add(
         Garment(
             "White tee",
@@ -32,13 +43,45 @@ def make_wardrobe():
             modes=["casual"],
         )
     )
+    return closet
+
+
+def make_two_top_wardrobe():
+    closet = Closet()
     closet.add(
         Garment(
-            "Black dress shirt",
-            "top",
-            "black",
+            "Blue jeans",
+            "bottom",
+            "blue",
             "all",
-            modes=["formal"],
+            modes=["casual"],
+        )
+    )
+    closet.add(
+        Garment(
+            "White sneakers",
+            "shoes",
+            "white",
+            "summer",
+            modes=["casual"],
+        )
+    )
+    closet.add(
+        Garment(
+            "White tee",
+            "top",
+            "white",
+            "summer",
+            modes=["casual"],
+        )
+    )
+    closet.add(
+        Garment(
+            "Gray tee",
+            "top",
+            "gray",
+            "all",
+            modes=["casual"],
         )
     )
     return closet
@@ -50,3 +93,83 @@ def test_casual_outfit_has_top_bottom_shoes():
     assert outfit["top"].name == "White tee"
     assert outfit["bottom"].name == "Blue jeans"
     assert outfit["shoes"].name == "White sneakers"
+
+
+def test_formal_top_is_not_used_in_casual_outfit():
+    outfit = build_outfit(make_wardrobe(), "casual")
+    assert outfit["top"].name != "Black dress shirt"
+
+
+def test_missing_slot_returns_none():
+    assert build_outfit(make_wardrobe(), "formal") is None
+
+
+def test_same_seed_gives_same_outfit():
+    wardrobe = make_two_top_wardrobe()
+    first = build_outfit(wardrobe, "casual", rng=random.Random(42))
+    second = build_outfit(wardrobe, "casual", rng=random.Random(42))
+
+    assert first["top"].name == second["top"].name
+
+
+def test_both_tops_can_be_chosen():
+    wardrobe = make_two_top_wardrobe()
+    top_names = set()
+
+    for _ in range(30):
+        outfit = build_outfit(wardrobe, "casual")
+        top_names.add(outfit["top"].name)
+
+    assert top_names == {"White tee", "Gray tee"}
+
+
+def test_different_bright_colors_clash():
+    red = Garment("Red tee", "top", "red", "all")
+    green = Garment("Green jeans", "bottom", "green", "all")
+
+    assert colors_clash(red, green)
+
+
+def test_neutral_and_matching_colors_do_not_clash():
+    red = Garment("Red tee", "top", "red", "all")
+    black = Garment("Black shirt", "top", "black", "all")
+    white = Garment("White sneakers", "shoes", "white", "all")
+
+    assert not colors_clash(red, black)
+    assert not colors_clash(black, white)
+    assert not colors_clash(red, red)
+
+
+def test_outfit_with_clashing_pair_is_invalid():
+    outfit = {
+        "top": Garment("Red tee", "top", "red", "all"),
+        "bottom": Garment("Green jeans", "bottom", "green", "all"),
+        "shoes": Garment("White sneakers", "shoes", "white", "all"),
+    }
+
+    assert not is_valid_outfit(outfit)
+
+
+def test_build_outfit_avoids_clashing_colors():
+    closet = Closet()
+    closet.add(Garment("Red tee", "top", "red", "all", modes=["casual"]))
+    closet.add(Garment("White tee", "top", "white", "all", modes=["casual"]))
+    closet.add(Garment("Green jeans", "bottom", "green", "all", modes=["casual"]))
+    closet.add(
+        Garment("White sneakers", "shoes", "white", "all", modes=["casual"])
+    )
+
+    for _ in range(20):
+        outfit = build_outfit(closet, "casual")
+        assert outfit["top"].name == "White tee"
+
+
+def test_build_outfit_returns_none_when_every_combination_clashes():
+    closet = Closet()
+    closet.add(Garment("Red tee", "top", "red", "all", modes=["casual"]))
+    closet.add(Garment("Green jeans", "bottom", "green", "all", modes=["casual"]))
+    closet.add(
+        Garment("Black sneakers", "shoes", "black", "all", modes=["casual"])
+    )
+
+    assert build_outfit(closet, "casual") is None

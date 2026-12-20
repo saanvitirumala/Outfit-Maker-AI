@@ -1,9 +1,41 @@
-def build_outfit(closet, mode):
-    outfit = {}
-    for garment in closet.search(mode=mode):
-        if (
-            garment.category in ("top", "bottom", "shoes")
-            and garment.category not in outfit
-        ):
-            outfit[garment.category] = garment
-    return outfit
+import itertools
+import random
+
+
+REQUIRED_SLOTS = ["top", "bottom", "shoes"]
+NEUTRAL_COLORS = ["black", "white", "gray", "grey", "beige", "navy", "tan"]
+
+
+def colors_clash(first, second):
+    first_color = first.color.lower()
+    second_color = second.color.lower()
+    if first_color in NEUTRAL_COLORS or second_color in NEUTRAL_COLORS:
+        return False
+    return first_color != second_color
+
+
+def is_valid_outfit(outfit):
+    for first, second in itertools.combinations(outfit.values(), 2):
+        if colors_clash(first, second):
+            return False
+    return True
+
+
+def build_outfit(closet, mode, rng=random):
+    candidate_lists = []
+    for slot in REQUIRED_SLOTS:
+        candidates = closet.search(category=slot, mode=mode)
+        if not candidates:
+            return None
+        candidate_lists.append(candidates)
+
+    all_outfits = itertools.product(*candidate_lists)
+    valid_outfits = []
+    for combination in all_outfits:
+        outfit = dict(zip(REQUIRED_SLOTS, combination))
+        if is_valid_outfit(outfit):
+            valid_outfits.append(outfit)
+
+    if not valid_outfits:
+        return None
+    return rng.choice(valid_outfits)
