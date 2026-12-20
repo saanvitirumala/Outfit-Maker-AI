@@ -1,0 +1,14 @@
+<h1>Your Closet</h1>
+<ul>
+{% for garment in garments %}
+  <li>
+    {{ garment.name }} -
+    Category: {{ garment.category }},
+    Color: {{ garment.color }},
+    Season: {{ garment.season }},
+    Modes: {{ garment.modes | join(", ") }}
+  </li>
+{% else %}
+  <p>Your closet is empty.</p>
+{% endfor %}
+</ul>
