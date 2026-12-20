@@ -5,6 +5,7 @@ from outfits import (
     build_outfit,
     colors_clash,
     explain_no_outfit,
+    format_outfit,
     is_valid_outfit,
     missing_slots,
 )
@@ -206,3 +207,17 @@ def test_explain_mentions_clash():
     explanation = explain_no_outfit(closet, "casual")
 
     assert "clash" in explanation
+
+
+def test_format_outfit_lists_each_slot():
+    outfit = {
+        "top": Garment("White tee", "top", "white", "all"),
+        "bottom": Garment("Blue jeans", "bottom", "blue", "all"),
+        "shoes": Garment("White sneakers", "shoes", "white", "all"),
+    }
+
+    assert format_outfit(outfit) == (
+        "Top: White tee (white)\n"
+        "Bottom: Blue jeans (blue)\n"
+        "Shoes: White sneakers (white)"
+    )

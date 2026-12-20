@@ -21,21 +21,6 @@ def is_valid_outfit(outfit):
     return True
 
 
-def missing_slots(closet, mode):
-    return [
-        slot
-        for slot in REQUIRED_SLOTS
-        if not closet.search(category=slot, mode=mode)
-    ]
-
-
-def explain_no_outfit(closet, mode):
-    empty_slots = missing_slots(closet, mode)
-    if empty_slots:
-        return f"Missing required slots: {', '.join(empty_slots)}"
-    return "No valid outfit: every combination has a color clash"
-
-
 def build_outfit(closet, mode, rng=random):
     candidate_lists = []
     for slot in REQUIRED_SLOTS:
@@ -54,3 +39,27 @@ def build_outfit(closet, mode, rng=random):
     if not valid_outfits:
         return None
     return rng.choice(valid_outfits)
+
+
+def missing_slots(closet, mode):
+    missing = []
+    for slot in REQUIRED_SLOTS:
+        candidates = closet.search(category=slot, mode=mode)
+        if not candidates:
+            missing.append(slot)
+    return missing
+
+
+def explain_no_outfit(closet, mode):
+    missing = missing_slots(closet, mode)
+    if missing:
+        return f"No {mode} garments for: {', '.join(missing)}."
+    return f"Every {mode} combination clashes in color."
+
+
+def format_outfit(outfit):
+    lines = []
+    for slot in REQUIRED_SLOTS:
+        garment = outfit[slot]
+        lines.append(f"{slot.capitalize()}: {garment.name} ({garment.color})")
+    return "\n".join(lines)

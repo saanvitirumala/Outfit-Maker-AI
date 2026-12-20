@@ -5,9 +5,11 @@ from closet import (
     CATEGORIES,
     Closet,
     Garment,
+    clean_mode,
     find_new_modes,
     parse_modes,
 )
+from outfits import build_outfit, explain_no_outfit, format_outfit
 
 
 BASE_DIR = Path(__file__).parent
@@ -144,14 +146,26 @@ def search_garments(closet):
     display_garments(matches, empty_message)
 
 
+def build_outfit_for_mode(closet):
+    print("Known modes:", ", ".join(closet.known_modes()))
+    mode = clean_mode(get_required("Mode: "))
+    outfit = build_outfit(closet, mode)
+    if outfit is None:
+        print(explain_no_outfit(closet, mode))
+    else:
+        print(format_outfit(outfit))
+
+
 def display_menu():
     print(f"\n{BOLD}{CYAN}OUTFIT MAKER{RESET}")
     print(f"{BOLD}CLOSET{RESET}")
     print(f"  {BOLD}1{RESET}  Add garment")
     print(f"  {BOLD}2{RESET}  Browse closet")
     print(f"  {BOLD}3{RESET}  Search closet")
+    print(f"{BOLD}OUTFITS{RESET}")
+    print(f"  {BOLD}4{RESET}  Build outfit")
     print(f"{BOLD}SYSTEM{RESET}")
-    print(f"  {BOLD}4{RESET}  Quit")
+    print(f"  {BOLD}5{RESET}  Quit")
 
 
 # Repeat the menu until the user chooses quit.
@@ -173,10 +187,12 @@ def main():
             display_garments(closet.garments)
         elif choice in ("3", "s", "search"):
             search_garments(closet)
-        elif choice in ("4", "q", "quit"):
+        elif choice in ("4", "o", "outfit"):
+            build_outfit_for_mode(closet)
+        elif choice in ("5", "q", "quit"):
             break
         else:
-            print("Please select 1, 2, 3, or 4.")
+            print("Please select 1, 2, 3, 4, or 5.")
 
 
 if __name__ == "__main__":

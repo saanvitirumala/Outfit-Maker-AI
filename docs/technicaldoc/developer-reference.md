@@ -66,8 +66,11 @@ Outfit Maker AI/
     .venv/                private Python environment
     app/
         closet.py         data model: Garment and Closet
+        outfits.py        outfit builder and color rules
         main.py           terminal menu
         test_closet.py    pytest tests for closet.py
+        test_outfits.py   pytest tests for outfits.py
+        test_main.py      pytest tests for search filter parsing
         closet.json       saved closet data
 ```
 
@@ -139,30 +142,63 @@ Persistence:
 
 ### main.py
 
-This is the terminal menu. It imports Closet and Garment from closet.py, loads the saved closet on startup, and repeats a menu until the user quits.
+This is the terminal menu. It imports from closet.py and outfits.py, loads the saved closet on startup, and repeats a menu until the user quits.
 
 Constants:
 
-- `CATEGORIES` is the list of valid categories: top, bottom, shoes, jacket, accessory.
+- `CATEGORIES` is imported from closet.py. It is the list of valid categories: top, bottom, shoes, jacket, accessory.
 - `CLOSET_PATH` points to `closet.json` in the same folder as main.py. It is built from `Path(__file__).parent`, so it does not depend on where the program is run from.
+- `SEARCH_FIELDS` is the list of fields a search line may name: name, category, color, season, mode.
+- `BOLD`, `CYAN` and `RESET` are terminal escape codes used to style the menu.
 
 Functions:
 
 | Function | Purpose |
 |---|---|
-| get_required(prompt) | Asks until the user types non-empty text, with spaces trimmed. Used for name, color and season |
 | get_category() | Asks until the user types a valid category, then returns it in lowercase |
+| get_required(prompt) | Asks until the user types non-empty text, with spaces trimmed. Used for name, color and season |
 | get_modes(closet) | Shows the known modes and reads a comma-separated line. For each new mode it asks whether to create it. If any answer is no, it asks for the modes again |
 | add_garment(closet) | Asks for name, category, color, season and modes, adds the garment, then saves |
 | get_optional_filter(prompt) | Returns the typed text, or None if the user pressed Enter |
-| parse_search_filters(text) | Parses one search line. Plain text becomes a name filter; comma-separated `field=value` pairs support name, category, color, season and mode |
+| parse_search_filters(text) | Turns one line of search text into a dictionary of filters. Plain text becomes a name filter. Comma-separated field=value pairs set the named filters. Raises ValueError for an unknown field, a missing value, or a piece without an equals sign |
 | display_garments(garments, empty_message) | Prints a numbered list of garments, or the empty message when the list is empty |
-| search_garments(closet) | Reads all optional filters in one search line and prints the matches. It says the closet is empty when it has no garments, and no garments found otherwise |
+| search_garments(closet) | Reads one line of search text, parses it, runs search and prints the matches. It prints the error message if parsing fails |
+| build_outfit_for_mode(closet) | Shows the known modes, asks for a mode, builds an outfit, and prints it or the reason none could be built |
+| display_menu() | Prints the menu with bold headings |
 | main() | Loads the closet, stops with a message if the file holds invalid JSON, then runs the menu loop |
 
-Menu loop: a `while True` loop shows a bold, grouped menu with four direct options (add, browse, search, quit). Number keys and common shortcuts are accepted. Choosing 4 or `q` ends the loop with `break`. Any other input prints a message and shows the menu again.
+Menu loop: a `while True` loop shows five options (add, browse, search, build outfit, quit) and reads a choice with `input()`. Each option accepts its number or a shortcut word. Choosing quit ends the loop with `break`. Any other input prints a message and shows the menu again.
 
 Saving: the closet is saved after every add, so closing the window loses nothing.
+
+### outfits.py
+
+This module builds outfits from a closet. It has no input or output code. Each function takes a Closet and returns data.
+
+Constants:
+
+- `REQUIRED_SLOTS` is `["top", "bottom", "shoes"]`. Each slot is a garment category.
+- `NEUTRAL_COLORS` lists the colors that go with anything: black, white, gray, grey, beige, navy, tan.
+
+Functions:
+
+| Function | Purpose |
+|---|---|
+| colors_clash(first, second) | True when both garments have non-neutral colors and the colors differ |
+| is_valid_outfit(outfit) | True when no pair of garments in the outfit clashes. It checks every pair once with itertools.combinations |
+| build_outfit(closet, mode, rng=random) | Returns a dictionary with one garment per slot, all tagged for the mode, or None if no valid outfit exists |
+| missing_slots(closet, mode) | Returns the slots that have no garment for the mode |
+| explain_no_outfit(closet, mode) | Returns a sentence saying which slots have no garments, or that every combination clashes in color |
+| format_outfit(outfit) | Returns the outfit as text, one line per slot, such as `Top: White tee (white)` |
+
+How build_outfit works:
+
+1. For each slot, search the closet by category and mode. If any slot has no candidates, return None.
+2. Build every combination with `itertools.product`, one garment per slot, as a dictionary keyed by slot name.
+3. Keep only the combinations that pass `is_valid_outfit`.
+4. Return None if none remain. Otherwise return one chosen with `rng.choice`.
+
+The `rng` argument defaults to the random module. Tests pass `random.Random(seed)` to get repeatable results.
 
 ## 5. Data format: closet.json
 
@@ -179,9 +215,9 @@ The file is created by the first save. It is replaced by a SQLite database in Pr
 
 ## 6. Testing
 
-`test_closet.py` holds the pytest tests for closet.py. A helper, `make_closet()`, builds a closet of four sample garments that the tests share. Run the tests with `pytest` from the app folder.
+Tests live next to the code in the app folder: `test_closet.py` for closet.py, `test_outfits.py` for outfits.py, and `test_main.py` for search filter parsing. Helpers such as `make_closet()`, `make_wardrobe()` and `make_two_top_wardrobe()` build the sample closets the tests share. Run all tests with `pytest`.
 
-The tests cover color, category, season and name search, mode search, cleanup of categories and modes, the `to_dict` and `from_dict` round trip including old data with no modes, mode parsing and repeat removal, new-mode detection, known modes, a check that two garments never share one modes list, compact search-filter parsing, and saving and loading through a temporary file. The save and load tests use pytest's built-in `tmp_path`, so they never touch the real `closet.json`.
+The 40 tests cover closet search and mode handling, saving and loading through a temporary file, search filter parsing, and the outfit builder. The outfit tests check that the mode filter works, that a missing slot returns None, that a fixed seed repeats a choice, that every top can be chosen, the color clash rules, the explanations for a failed build, and the outfit text. Break-it checks were used on the outfit tests: each one fails when the code it protects is broken. The menu code in main.py has no automated tests.
 
 ## 7. Design decisions
 
@@ -200,6 +236,11 @@ The tests cover color, category, season and name search, mode search, cleanup of
 | Modes are free text, cleaned by one function (clean_mode) | Users can create their own modes, and "Date Night" and "date night" count as the same mode |
 | Known modes are the defaults plus modes used by garments in the closet | No separate saved list, so closet.json stays the only source of data |
 | A new mode needs a yes from the user | A typo cannot quietly create a mode |
+| An outfit is a dictionary keyed by slot name | It reads directly, as outfit["top"], and converts to JSON for the web app |
+| build_outfit returns None when no outfit is possible | A small closet is normal, not a program error. A separate function explains why |
+| build_outfit takes an rng argument that defaults to the random module | Tests pass a seeded random.Random to get repeatable results |
+| Every combination is built, then the valid ones are filtered and one is chosen at random | A valid outfit is found whenever one exists, instead of failing on an unlucky first pick |
+| Neutral colors never clash | A short fixed list keeps the color rule simple and testable |
 
 ## 8. Known limitations
 
@@ -208,6 +249,12 @@ The tests cover color, category, season and name search, mode search, cleanup of
 - Custom modes work as tags. The outfit rules cannot know what a custom mode means.
 - A mode exists only while some garment uses it, because known modes are read from the closet.
 - Color and season are free text, so "navy" and "dark blue" are different values.
+- Outfits use only a top, bottom and shoes. Jackets and accessories are not included yet.
+- The color rule uses a short fixed list of neutrals. It does not know that some bright colors go together.
+- Outfits ignore season and weather. Garments with the season "all" are not treated specially yet.
+- `build_outfit` builds every combination, which grows quickly for a very large closet.
+- Outfits are not saved yet.
+- The menu code in main.py has no automated tests.
 - Garments have no unique ID yet. IDs will arrive with the database.
 
 ## 9. Roadmap
@@ -215,7 +262,7 @@ The tests cover color, category, season and name search, mode search, cleanup of
 | Step | Content | Status |
 |---|---|---|
 | Project 1 | Closet command-line program: model, search, JSON save and load, menu | Complete |
-| Project 2 | Outfit rules engine with pytest | In progress |
+| Project 2 | Outfit rules engine with pytest | Complete |
 | Project 3 | Flask and SQLite closet web page | Planned |
 | Project 4 | Weather API for the Today's Outfit card | Planned |
 | Project 5 | Photo tagging with a vision AI API | Planned |
@@ -234,6 +281,16 @@ The tests cover color, category, season and name search, mode search, cleanup of
 - [x] Search from user input
 - [x] Save after every change
 
+### Project 2 checklist
+
+- [x] pytest set up and used test-first
+- [x] Modes on garments, including custom modes
+- [x] Search filter parsing
+- [x] build_outfit with random choice and seeded tests
+- [x] Color clash rules
+- [x] Explanation when no outfit can be built
+- [x] Outfit display and menu option
+
 ## 10. Glossary
 
 - **Virtual environment:** a private copy of Python and its packages for one project.
@@ -244,3 +301,6 @@ The tests cover color, category, season and name search, mode search, cleanup of
 - **Mode:** an occasion such as casual or gym. A garment can suit several modes.
 - **Tag:** a label attached to an item. Custom modes work as tags.
 - **Mutable default argument:** a default value such as `[]` that is created once and shared by every call. Use `None` and build a fresh list inside instead.
+- **Test-first:** writing a failing test before the code that makes it pass.
+- **Seed:** a number that makes a random generator repeat the same choices. Tests use it to check random code.
+- **Combinations:** `itertools.product` gives every way to pick one item from each list. `itertools.combinations` gives every pair from one list.
