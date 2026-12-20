@@ -1,25 +1,40 @@
+import json
+from pathlib import Path
+
 from closet import Closet, Garment
 
 
 CATEGORIES = ["top", "bottom", "shoes", "jacket", "accessory"]
-CLOSET_PATH = "closet.json"
+BASE_DIR = Path(__file__).parent
+CLOSET_PATH = BASE_DIR / "closet.json"
 
 
 # Prompt until the user enters one of the fixed category names.
 def get_category():
     while True:
-        category = input("Category (top, bottom, shoes, jacket, accessory): ")
+        category = input(
+            "Category (top, bottom, shoes, jacket, accessory): "
+        ).strip()
         if category.lower() in CATEGORIES:
             return category.lower()
         print("Please enter a valid category.")
 
 
+# Prompt until the user enters non-empty text.
+def get_required(prompt):
+    while True:
+        value = input(prompt).strip()
+        if value:
+            return value
+        print("Please enter a value.")
+
+
 # Read garment details, add it to the closet, and save the change.
 def add_garment(closet):
-    name = input("Name: ")
+    name = get_required("Name: ")
     category = get_category()
-    color = input("Color: ")
-    season = input("Season: ")
+    color = get_required("Color: ")
+    season = get_required("Season: ")
 
     closet.add(Garment(name, category, color, season))
     closet.save(CLOSET_PATH)
@@ -28,10 +43,20 @@ def add_garment(closet):
 
 # Convert an empty search answer to None, so that filter is skipped.
 def get_optional_filter(prompt):
-    value = input(prompt)
+    value = input(prompt).strip()
     if value == "":
         return None
     return value
+
+
+# Print a numbered list of garments for the command-line interface.
+def display_garments(garments, empty_message="Your closet is empty."):
+    if not garments:
+        print(empty_message)
+        return
+
+    for number, garment in enumerate(garments, 1):
+        print(f"{number}. {garment}")
 
 
 # Ask for optional filters and print every matching garment.
@@ -42,29 +67,34 @@ def search_garments(closet):
     season = get_optional_filter("Season (press Enter to skip): ")
 
     matches = closet.search(name, category, color, season)
-    if matches == []:
-        print("No garments found.")
-        return
-
-    for garment in matches:
-        print(garment)
+    empty_message = (
+        "Your closet is empty."
+        if not closet.garments
+        else "No garments found."
+    )
+    display_garments(matches, empty_message)
 
 
 # Repeat the menu until the user chooses quit.
 def main():
-    closet = Closet.load(CLOSET_PATH)
+    try:
+        closet = Closet.load(CLOSET_PATH)
+    except json.JSONDecodeError as error:
+        print(f"Could not load closet: invalid JSON in {CLOSET_PATH}.")
+        print(error)
+        return
 
     while True:
         print("\n1. Add garment")
         print("2. List garments")
         print("3. Search garments")
         print("4. Quit")
-        choice = input("Choose an option: ")
+        choice = input("Choose an option: ").strip()
 
         if choice == "1":
             add_garment(closet)
         elif choice == "2":
-            closet.list_all()
+            display_garments(closet.garments)
         elif choice == "3":
             search_garments(closet)
         elif choice == "4":

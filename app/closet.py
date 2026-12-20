@@ -42,11 +42,6 @@ class Closet:
     def add(self, garment):
         self.garments.append(garment)
 
-    # Print each garment with a one-based number for menu display.
-    def list_all(self):
-        for number, garment in enumerate(self.garments, 1):
-            print(f"{number}. {garment}")
-
     # A None filter is ignored; name uses substring matching, and other fields match exactly.
     def search(self, name=None, category=None, color=None, season=None):
         matches = []
