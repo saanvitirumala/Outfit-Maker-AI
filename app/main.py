@@ -13,6 +13,12 @@ from closet import (
 BASE_DIR = Path(__file__).parent
 CLOSET_PATH = BASE_DIR / "closet.json"
 
+BOLD = "\033[1m"
+CYAN = "\033[96m"
+RESET = "\033[0m"
+
+SEARCH_FIELDS = ("name", "category", "color", "season", "mode")
+
 
 # Prompt until the user enters one of the fixed category names.
 def get_category():
@@ -80,6 +86,29 @@ def get_optional_filter(prompt):
     return value
 
 
+def parse_search_filters(text):
+    filters = {}
+    text = text.strip()
+    if not text:
+        return filters
+
+    pieces = [piece.strip() for piece in text.split(",")]
+    if len(pieces) == 1 and "=" not in pieces[0]:
+        filters["name"] = pieces[0]
+        return filters
+
+    for piece in pieces:
+        if "=" not in piece:
+            raise ValueError("Use name=... or a comma-separated filter.")
+        field, value = (part.strip() for part in piece.split("=", 1))
+        if field not in SEARCH_FIELDS:
+            raise ValueError(f"Unknown filter: {field}")
+        if not value:
+            raise ValueError(f"Missing value for {field}.")
+        filters[field] = value
+    return filters
+
+
 # Print a numbered list of garments for the command-line interface.
 def display_garments(garments, empty_message="Your closet is empty."):
     if not garments:
@@ -92,18 +121,20 @@ def display_garments(garments, empty_message="Your closet is empty."):
 
 # Ask for optional filters and print every matching garment.
 def search_garments(closet):
-    name = get_optional_filter("Name (press Enter to skip): ")
-    category = get_optional_filter("Category (press Enter to skip): ")
-    color = get_optional_filter("Color (press Enter to skip): ")
-    season = get_optional_filter("Season (press Enter to skip): ")
-    mode = get_optional_filter("Mode (press Enter to skip): ")
+    print("\nSearch by name, or use comma-separated filters:")
+    print("name=..., category=..., color=..., season=..., mode=...")
+    try:
+        filters = parse_search_filters(input("Search: ").strip())
+    except ValueError as error:
+        print(error)
+        return
 
     matches = closet.search(
-        name=name,
-        category=category,
-        color=color,
-        season=season,
-        mode=mode,
+        name=filters.get("name"),
+        category=filters.get("category"),
+        color=filters.get("color"),
+        season=filters.get("season"),
+        mode=filters.get("mode"),
     )
     empty_message = (
         "Your closet is empty."
@@ -111,6 +142,16 @@ def search_garments(closet):
         else "No garments found."
     )
     display_garments(matches, empty_message)
+
+
+def display_menu():
+    print(f"\n{BOLD}{CYAN}OUTFIT MAKER{RESET}")
+    print(f"{BOLD}CLOSET{RESET}")
+    print(f"  {BOLD}1{RESET}  Add garment")
+    print(f"  {BOLD}2{RESET}  Browse closet")
+    print(f"  {BOLD}3{RESET}  Search closet")
+    print(f"{BOLD}SYSTEM{RESET}")
+    print(f"  {BOLD}4{RESET}  Quit")
 
 
 # Repeat the menu until the user chooses quit.
@@ -123,22 +164,19 @@ def main():
         return
 
     while True:
-        print("\n1. Add garment")
-        print("2. List garments")
-        print("3. Search garments")
-        print("4. Quit")
-        choice = input("Choose an option: ").strip()
+        display_menu()
+        choice = input("\nSelect an option: ").strip().lower()
 
-        if choice == "1":
+        if choice in ("1", "a", "add"):
             add_garment(closet)
-        elif choice == "2":
+        elif choice in ("2", "l", "list", "browse"):
             display_garments(closet.garments)
-        elif choice == "3":
+        elif choice in ("3", "s", "search"):
             search_garments(closet)
-        elif choice == "4":
+        elif choice in ("4", "q", "quit"):
             break
         else:
-            print("Please choose 1, 2, 3, or 4.")
+            print("Please select 1, 2, 3, or 4.")
 
 
 if __name__ == "__main__":

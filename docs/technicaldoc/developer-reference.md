@@ -155,11 +155,12 @@ Functions:
 | get_modes(closet) | Shows the known modes and reads a comma-separated line. For each new mode it asks whether to create it. If any answer is no, it asks for the modes again |
 | add_garment(closet) | Asks for name, category, color, season and modes, adds the garment, then saves |
 | get_optional_filter(prompt) | Returns the typed text, or None if the user pressed Enter |
+| parse_search_filters(text) | Parses one search line. Plain text becomes a name filter; comma-separated `field=value` pairs support name, category, color, season and mode |
 | display_garments(garments, empty_message) | Prints a numbered list of garments, or the empty message when the list is empty |
-| search_garments(closet) | Asks for five optional filters (name, category, color, season, mode) and prints the matches. It says the closet is empty when it has no garments, and no garments found otherwise |
+| search_garments(closet) | Reads all optional filters in one search line and prints the matches. It says the closet is empty when it has no garments, and no garments found otherwise |
 | main() | Loads the closet, stops with a message if the file holds invalid JSON, then runs the menu loop |
 
-Menu loop: a `while True` loop shows four options (add, list, search, quit) and reads a choice with `input()`. Choosing 4 ends the loop with `break`. Any other input prints a message and shows the menu again.
+Menu loop: a `while True` loop shows a bold, grouped menu with four direct options (add, browse, search, quit). Number keys and common shortcuts are accepted. Choosing 4 or `q` ends the loop with `break`. Any other input prints a message and shows the menu again.
 
 Saving: the closet is saved after every add, so closing the window loses nothing.
 
@@ -180,7 +181,7 @@ The file is created by the first save. It is replaced by a SQLite database in Pr
 
 `test_closet.py` holds the pytest tests for closet.py. A helper, `make_closet()`, builds a closet of four sample garments that the tests share. Run the tests with `pytest` from the app folder.
 
-The 22 tests cover color, category, season and name search, mode search, cleanup of categories and modes, the `to_dict` and `from_dict` round trip including old data with no modes, mode parsing and repeat removal, new-mode detection, known modes, a check that two garments never share one modes list, and saving and loading through a temporary file. The save and load tests use pytest's built-in `tmp_path`, so they never touch the real `closet.json`.
+The tests cover color, category, season and name search, mode search, cleanup of categories and modes, the `to_dict` and `from_dict` round trip including old data with no modes, mode parsing and repeat removal, new-mode detection, known modes, a check that two garments never share one modes list, compact search-filter parsing, and saving and loading through a temporary file. The save and load tests use pytest's built-in `tmp_path`, so they never touch the real `closet.json`.
 
 ## 7. Design decisions
 

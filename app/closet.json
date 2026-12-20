@@ -3,12 +3,32 @@
         "name": "Leather Jacket",
         "category": "jacket",
         "color": "black",
-        "season": "fall"
+        "season": "fall",
+        "modes": []
     },
     {
         "name": "Jacket",
         "category": "jacket",
         "color": "red",
-        "season": "winter"
+        "season": "winter",
+        "modes": []
+    },
+    {
+        "name": "LGB denim pants",
+        "category": "bottom",
+        "color": "pink",
+        "season": "any",
+        "modes": [
+            "casual"
+        ]
+    },
+    {
+        "name": "Chanel top",
+        "category": "top",
+        "color": "off-white",
+        "season": "spring",
+        "modes": [
+            "business"
+        ]
     }
 ]
