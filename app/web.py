@@ -20,6 +20,6 @@ def health():
 
 
 @app.route("/closet")
-def closet():
+def closet_page():
     closet = Closet.load(CLOSET_PATH)
     return render_template("closet.html", garments=closet.garments)

@@ -1,4 +1,5 @@
 <h1>Your Closet</h1>
+{% if garments %}
 <ul>
 {% for garment in garments %}
   <li>
@@ -8,7 +9,8 @@
     Season: {{ garment.season }},
     Modes: {{ garment.modes | join(", ") }}
   </li>
-{% else %}
-  <p>Your closet is empty.</p>
 {% endfor %}
 </ul>
+{% else %}
+<p>Your closet is empty.</p>
+{% endif %}
