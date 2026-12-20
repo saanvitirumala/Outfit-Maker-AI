@@ -78,3 +78,7 @@ def test_special_characters_are_stored_safely(tmp_path):
 
     assert all_garments(path)[0].name == "Robert'); DROP TABLE garments;--"
     assert all_garments(path)[0].to_dict() == original.to_dict()
+
+    add_garment(path, Garment("Black jeans", "bottom", "black", "all"))
+
+    assert len(all_garments(path)) == 2
