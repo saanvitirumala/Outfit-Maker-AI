@@ -1,25 +1,73 @@
 import json
 
 
+CATEGORIES = ["top", "bottom", "shoes", "jacket", "accessory"]
+
+
+DEFAULT_MODES = [
+    "casual",
+    "school",
+    "business",
+    "formal",
+    "gym",
+    "party",
+    "date night",
+    "vacation",
+]
+
+
+# Normalize one mode string for comparison.
+def clean_mode(text):
+    return " ".join(text.split()).lower()
+
+
+# Parse comma-separated mode text into lowercase modes.
+def parse_modes(text):
+    modes = []
+    for piece in text.split(","):
+        mode = clean_mode(piece)
+        if not mode:
+            continue
+        if mode not in modes:
+            modes.append(mode)
+    return modes
+
+
+# Return modes not already known, preserving order and removing repeats.
+def find_new_modes(modes, known):
+    new_modes = []
+    for mode in modes:
+        if mode not in known and mode not in new_modes:
+            new_modes.append(mode)
+    return new_modes
+
+
 class Garment:
     # Keep the display name as typed, but normalize searchable fields.
-    def __init__(self, name, category, color, season):
+    def __init__(self, name, category, color, season, modes=None):
         self.name = name
         self.category = category.lower()
         self.color = color.lower()
         self.season = season.lower()
+        if modes is None:
+            modes = []
+        self.modes = [clean_mode(mode) for mode in modes]
 
     # Return a readable description of the garment.
     def __str__(self):
-        return f"{self.name} ({self.category}, {self.color}, {self.season})"
+        description = f"{self.name} ({self.category}, {self.color}, {self.season})"
+        if self.modes:
+            description += f" [modes: {', '.join(self.modes)}]"
+        return description
 
-    # Return JSON-compatible data containing all four garment fields.
+    # Return JSON-compatible data containing all garment fields.
     def to_dict(self):
         return {
             "name": self.name,
             "category": self.category,
             "color": self.color,
             "season": self.season,
+            "modes": list(self.modes),
         }
 
     # Use cls so subclasses can also build themselves from dictionary data.
@@ -30,6 +78,7 @@ class Garment:
             data["category"],
             data["color"],
             data["season"],
+            data.get("modes"),
         )
 
 
@@ -42,8 +91,15 @@ class Closet:
     def add(self, garment):
         self.garments.append(garment)
 
+    # Return default modes followed by custom modes found in the closet.
+    def known_modes(self):
+        known = DEFAULT_MODES.copy()
+        for garment in self.garments:
+            known.extend(find_new_modes(garment.modes, known))
+        return known
+
     # A None filter is ignored; name uses substring matching, and other fields match exactly.
-    def search(self, name=None, category=None, color=None, season=None):
+    def search(self, name=None, category=None, color=None, season=None, mode=None):
         matches = []
         for garment in self.garments:
             if name is not None and name.lower() not in garment.name.lower():
@@ -53,6 +109,8 @@ class Closet:
             if color is not None and garment.color != color.lower():
                 continue
             if season is not None and garment.season != season.lower():
+                continue
+            if mode is not None and clean_mode(mode) not in garment.modes:
                 continue
             matches.append(garment)
         return matches

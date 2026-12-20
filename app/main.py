@@ -1,10 +1,15 @@
 import json
 from pathlib import Path
 
-from closet import Closet, Garment
+from closet import (
+    CATEGORIES,
+    Closet,
+    Garment,
+    find_new_modes,
+    parse_modes,
+)
 
 
-CATEGORIES = ["top", "bottom", "shoes", "jacket", "accessory"]
 BASE_DIR = Path(__file__).parent
 CLOSET_PATH = BASE_DIR / "closet.json"
 
@@ -13,7 +18,7 @@ CLOSET_PATH = BASE_DIR / "closet.json"
 def get_category():
     while True:
         category = input(
-            "Category (top, bottom, shoes, jacket, accessory): "
+            f"Category ({', '.join(CATEGORIES)}): "
         ).strip()
         if category.lower() in CATEGORIES:
             return category.lower()
@@ -29,14 +34,40 @@ def get_required(prompt):
         print("Please enter a value.")
 
 
+# Prompt for modes and confirm any custom modes before returning them.
+def get_modes(closet):
+    known = closet.known_modes()
+    print("Known modes:", ", ".join(known))
+
+    while True:
+        text = input("Modes (comma-separated, press Enter for none): ").strip()
+        modes = parse_modes(text)
+        new_modes = find_new_modes(modes, known)
+        if not new_modes:
+            return modes
+
+        accepted = True
+        for mode in new_modes:
+            answer = input(f"Create '{mode}'? (y/n): ").strip().lower()
+            if answer == "y":
+                known.append(mode)
+            else:
+                accepted = False
+
+        if accepted:
+            return modes
+        print("Modes not added. Please enter modes again.")
+
+
 # Read garment details, add it to the closet, and save the change.
 def add_garment(closet):
     name = get_required("Name: ")
     category = get_category()
     color = get_required("Color: ")
     season = get_required("Season: ")
+    modes = get_modes(closet)
 
-    closet.add(Garment(name, category, color, season))
+    closet.add(Garment(name, category, color, season, modes=modes))
     closet.save(CLOSET_PATH)
     print("Garment added.")
 
@@ -65,8 +96,15 @@ def search_garments(closet):
     category = get_optional_filter("Category (press Enter to skip): ")
     color = get_optional_filter("Color (press Enter to skip): ")
     season = get_optional_filter("Season (press Enter to skip): ")
+    mode = get_optional_filter("Mode (press Enter to skip): ")
 
-    matches = closet.search(name, category, color, season)
+    matches = closet.search(
+        name=name,
+        category=category,
+        color=color,
+        season=season,
+        mode=mode,
+    )
     empty_message = (
         "Your closet is empty."
         if not closet.garments
