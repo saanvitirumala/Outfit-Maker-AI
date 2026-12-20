@@ -87,7 +87,7 @@ class Closet:
     def __init__(self):
         self.garments = []
 
-    # Add a garment to the collection.
+     # Add a garment to the collection.
     def add(self, garment):
         self.garments.append(garment)
 
