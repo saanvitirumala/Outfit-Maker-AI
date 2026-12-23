@@ -3,7 +3,13 @@ from pathlib import Path
 from flask import Flask, render_template, request
 
 from closet import clean_mode, garment_from_data
-from database import add_garment, init_db, load_closet
+from database import (
+    add_garment,
+    delete_garment,
+    init_db,
+    load_closet,
+    update_garment,
+)
 from outfits import build_outfit, explain_no_outfit
 
 
@@ -17,6 +23,10 @@ def filter_value(name):
         return None
     value = value.strip()
     return value or None
+
+
+def garment_json(garment):
+    return {"id": garment.id, **garment.to_dict()}
 
 
 @app.route("/")
@@ -45,7 +55,7 @@ def api_garments():
         season=filter_value("season"),
         mode=filter_value("mode"),
     )
-    return {"garments": [garment.to_dict() for garment in garments]}
+    return {"garments": [garment_json(garment) for garment in garments]}
 
 
 @app.route("/api/garments", methods=["POST"])
@@ -59,6 +69,27 @@ def api_add_garment():
     init_db(DATABASE_PATH)
     garment_id = add_garment(DATABASE_PATH, garment)
     return {"id": garment_id, "garment": garment.to_dict()}, 201
+
+
+@app.route("/api/garments/<int:garment_id>", methods=["DELETE"])
+def api_delete_garment(garment_id):
+    if not delete_garment(DATABASE_PATH, garment_id):
+        return {"error": "garment not found."}, 404
+    return {"deleted": garment_id}
+
+
+@app.route("/api/garments/<int:garment_id>", methods=["PUT"])
+def api_update_garment(garment_id):
+    data = request.get_json(silent=True)
+    try:
+        garment = garment_from_data(data)
+    except ValueError as error:
+        return {"error": str(error)}, 400
+
+    if not update_garment(DATABASE_PATH, garment_id, garment):
+        return {"error": "garment not found."}, 404
+    garment.id = garment_id
+    return {"garment": garment_json(garment)}
 
 
 @app.route("/api/modes")

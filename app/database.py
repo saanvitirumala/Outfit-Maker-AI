@@ -41,12 +41,43 @@ def add_garment(path, garment):
         return cursor.lastrowid
 
 
+def delete_garment(path, garment_id):
+    with closing(sqlite3.connect(path)) as conn:
+        with conn:
+            cursor = conn.execute(
+                "DELETE FROM garments WHERE id = ?",
+                (garment_id,),
+            )
+        return cursor.rowcount > 0
+
+
+def update_garment(path, garment_id, garment):
+    with closing(sqlite3.connect(path)) as conn:
+        with conn:
+            cursor = conn.execute(
+                """
+                UPDATE garments
+                SET name = ?, category = ?, color = ?, season = ?, modes = ?
+                WHERE id = ?
+                """,
+                (
+                    garment.name,
+                    garment.category,
+                    garment.color,
+                    garment.season,
+                    json.dumps(garment.modes),
+                    garment_id,
+                ),
+            )
+        return cursor.rowcount > 0
+
+
 def all_garments(path):
     with closing(sqlite3.connect(path)) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
             """
-            SELECT name, category, color, season, modes
+            SELECT id, name, category, color, season, modes
             FROM garments
             ORDER BY id
             """
@@ -59,6 +90,7 @@ def all_garments(path):
             row["color"],
             row["season"],
             json.loads(row["modes"]),
+            garment_id=row["id"],
         )
         for row in rows
     ]

@@ -2,9 +2,11 @@ from closet import Closet, Garment
 from database import (
     add_garment,
     all_garments,
+    delete_garment,
     import_json_closet,
     init_db,
     load_closet,
+    update_garment,
 )
 
 
@@ -27,6 +29,83 @@ def test_add_garment_returns_id_and_saves(tmp_path):
     garments = all_garments(path)
     assert len(garments) == 1
     assert garments[0].to_dict() == original.to_dict()
+
+
+def test_all_garments_sets_ids(tmp_path):
+    path = tmp_path / "test.db"
+    init_db(path)
+    add_garment(path, Garment("White tee", "top", "white", "summer"))
+    add_garment(path, Garment("Blue jeans", "bottom", "blue", "all"))
+
+    assert [garment.id for garment in all_garments(path)] == [1, 2]
+
+
+def test_delete_garment_removes_it_and_returns_true(tmp_path):
+    path = tmp_path / "test.db"
+    init_db(path)
+    add_garment(path, Garment("White tee", "top", "white", "summer"))
+    add_garment(path, Garment("Blue jeans", "bottom", "blue", "all"))
+
+    deleted = delete_garment(path, 1)
+
+    assert deleted is True
+    remaining = all_garments(path)
+    assert len(remaining) == 1
+    assert remaining[0].name == "Blue jeans"
+
+
+def test_delete_missing_garment_returns_false(tmp_path):
+    path = tmp_path / "test.db"
+    init_db(path)
+
+    assert delete_garment(path, 1) is False
+
+
+def test_update_garment_replaces_fields(tmp_path):
+    path = tmp_path / "test.db"
+    init_db(path)
+    add_garment(path, Garment("White tee", "top", "white", "summer"))
+    add_garment(path, Garment("Blue jeans", "bottom", "blue", "all"))
+    replacement = Garment(
+        "Black shirt",
+        "top",
+        "black",
+        "winter",
+        modes=["formal"],
+    )
+
+    updated = update_garment(path, 1, replacement)
+
+    assert updated is True
+    garments = all_garments(path)
+    assert garments[0].id == 1
+    assert garments[0].to_dict() == replacement.to_dict()
+    assert garments[1].id == 2
+    assert garments[1].to_dict() == Garment(
+        "Blue jeans", "bottom", "blue", "all"
+    ).to_dict()
+
+
+def test_update_missing_garment_returns_false(tmp_path):
+    path = tmp_path / "test.db"
+    init_db(path)
+
+    assert update_garment(
+        path,
+        1,
+        Garment("White tee", "top", "white", "summer"),
+    ) is False
+
+
+def test_deleted_id_is_not_reused(tmp_path):
+    path = tmp_path / "test.db"
+    init_db(path)
+    first_id = add_garment(path, Garment("White tee", "top", "white", "summer"))
+    delete_garment(path, first_id)
+
+    next_id = add_garment(path, Garment("Blue jeans", "bottom", "blue", "all"))
+
+    assert next_id == 2
 
 
 def test_modes_survive_storage(tmp_path):

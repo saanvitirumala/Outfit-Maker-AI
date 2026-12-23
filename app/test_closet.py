@@ -37,6 +37,18 @@ def make_closet():
     return closet
 
 
+def test_garment_id_defaults_to_none():
+    garment = Garment("T", "top", "white", "all")
+
+    assert garment.id is None
+
+
+def test_to_dict_does_not_include_id():
+    garment = Garment("T", "top", "white", "all", garment_id=5)
+
+    assert "id" not in garment.to_dict()
+
+
 def test_garment_from_data_builds_cleaned_garment():
     garment = garment_from_data(
         {
