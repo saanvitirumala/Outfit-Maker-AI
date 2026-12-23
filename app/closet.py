@@ -82,6 +82,42 @@ class Garment:
         )
 
 
+def garment_from_data(data):
+    if not isinstance(data, dict):
+        raise ValueError("garment data must be an object.")
+
+    fields = {}
+    for field in ("name", "category", "color", "season"):
+        value = data.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field} is required.")
+        fields[field] = value.strip()
+
+    fields["category"] = fields["category"].lower()
+    if fields["category"] not in CATEGORIES:
+        raise ValueError(f"category must be one of: {', '.join(CATEGORIES)}.")
+
+    modes = data.get("modes", [])
+    if not isinstance(modes, list) or not all(
+        isinstance(mode, str) for mode in modes
+    ):
+        raise ValueError("modes must be a list of text values.")
+
+    cleaned_modes = []
+    for mode in modes:
+        cleaned_mode = clean_mode(mode)
+        if cleaned_mode and cleaned_mode not in cleaned_modes:
+            cleaned_modes.append(cleaned_mode)
+
+    return Garment(
+        fields["name"],
+        fields["category"],
+        fields["color"],
+        fields["season"],
+        cleaned_modes,
+    )
+
+
 class Closet:
     # Initialize an empty collection of garments.
     def __init__(self):

@@ -1,9 +1,12 @@
+import pytest
+
 from closet import (
     Closet,
     DEFAULT_MODES,
     Garment,
     clean_mode,
     find_new_modes,
+    garment_from_data,
     parse_modes,
 )
 
@@ -32,6 +35,100 @@ def make_closet():
         )
     )
     return closet
+
+
+def test_garment_from_data_builds_cleaned_garment():
+    garment = garment_from_data(
+        {
+            "name": "  White tee ",
+            "category": "TOP",
+            "color": "White",
+            "season": "summer",
+            "modes": ["Casual"],
+        }
+    )
+
+    assert garment.name == "White tee"
+    assert garment.category == "top"
+    assert garment.color == "white"
+    assert garment.modes == ["casual"]
+
+
+def test_garment_from_data_requires_name():
+    with pytest.raises(ValueError, match="name"):
+        garment_from_data(
+            {"category": "top", "color": "white", "season": "summer"}
+        )
+
+
+def test_garment_from_data_rejects_blank_color():
+    with pytest.raises(ValueError):
+        garment_from_data(
+            {
+                "name": "White tee",
+                "category": "top",
+                "color": "   ",
+                "season": "summer",
+            }
+        )
+
+
+def test_garment_from_data_rejects_unknown_category():
+    with pytest.raises(ValueError, match="category"):
+        garment_from_data(
+            {
+                "name": "Hat",
+                "category": "hat",
+                "color": "white",
+                "season": "summer",
+            }
+        )
+
+
+def test_garment_from_data_rejects_non_list_modes():
+    with pytest.raises(ValueError, match="modes"):
+        garment_from_data(
+            {
+                "name": "White tee",
+                "category": "top",
+                "color": "white",
+                "season": "summer",
+                "modes": "casual",
+            }
+        )
+
+
+def test_garment_from_data_defaults_to_no_modes():
+    garment = garment_from_data(
+        {
+            "name": "White tee",
+            "category": "top",
+            "color": "white",
+            "season": "summer",
+        }
+    )
+
+    assert garment.modes == []
+
+
+def test_garment_from_data_rejects_non_dict():
+    for data in (None, "not a dictionary"):
+        with pytest.raises(ValueError):
+            garment_from_data(data)
+
+
+def test_garment_from_data_cleans_and_dedupes_modes():
+    garment = garment_from_data(
+        {
+            "name": "White tee",
+            "category": "top",
+            "color": "white",
+            "season": "summer",
+            "modes": ["Casual", "casual", " "],
+        }
+    )
+
+    assert garment.modes == ["casual"]
 
 
 # Verify that color searches ignore capitalization.

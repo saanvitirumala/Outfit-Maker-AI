@@ -1,12 +1,22 @@
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request
 
-from database import load_closet
+from closet import clean_mode, garment_from_data
+from database import add_garment, init_db, load_closet
+from outfits import build_outfit, explain_no_outfit
 
 
 app = Flask(__name__)
 DATABASE_PATH = Path(__file__).parent / "closet.db"
+
+
+def filter_value(name):
+    value = request.args.get(name)
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
 
 
 @app.route("/")
@@ -23,3 +33,53 @@ def health():
 def closet_page():
     closet = load_closet(DATABASE_PATH)
     return render_template("closet.html", garments=closet.garments)
+
+
+@app.route("/api/garments")
+def api_garments():
+    closet = load_closet(DATABASE_PATH)
+    garments = closet.search(
+        name=filter_value("name"),
+        category=filter_value("category"),
+        color=filter_value("color"),
+        season=filter_value("season"),
+        mode=filter_value("mode"),
+    )
+    return {"garments": [garment.to_dict() for garment in garments]}
+
+
+@app.route("/api/garments", methods=["POST"])
+def api_add_garment():
+    data = request.get_json(silent=True)
+    try:
+        garment = garment_from_data(data)
+    except ValueError as error:
+        return {"error": str(error)}, 400
+
+    init_db(DATABASE_PATH)
+    garment_id = add_garment(DATABASE_PATH, garment)
+    return {"id": garment_id, "garment": garment.to_dict()}, 201
+
+
+@app.route("/api/modes")
+def api_modes():
+    closet = load_closet(DATABASE_PATH)
+    return {"modes": closet.known_modes()}
+
+
+@app.route("/api/outfit")
+def api_outfit():
+    mode = filter_value("mode")
+    if mode is None:
+        return {"error": "mode is required."}, 400
+
+    mode = clean_mode(mode)
+    closet = load_closet(DATABASE_PATH)
+    outfit = build_outfit(closet, mode)
+    if outfit is None:
+        return {"outfit": None, "reason": explain_no_outfit(closet, mode)}
+
+    return {
+        "outfit": {slot: garment.to_dict() for slot, garment in outfit.items()},
+        "reason": None,
+    }

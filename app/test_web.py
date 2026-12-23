@@ -1,8 +1,16 @@
 import web
 
 from closet import Garment
-from database import add_garment, init_db
+from database import add_garment, all_garments, init_db
 from web import app
+
+
+def make_database(tmp_path, monkeypatch, garments):
+    path = tmp_path / "test.db"
+    init_db(path)
+    for garment in garments:
+        add_garment(path, garment)
+    monkeypatch.setattr(web, "DATABASE_PATH", path)
 
 
 def test_home_page_loads():
@@ -51,3 +59,228 @@ def test_closet_page_escapes_html(tmp_path, monkeypatch):
 
     assert b"&lt;b&gt;" in response.data
     assert b"<b>Bold</b>" not in response.data
+
+
+def test_api_garments_returns_all(tmp_path, monkeypatch):
+    first = Garment("White tee", "top", "white", "summer", modes=["casual"])
+    second = Garment("Blue jeans", "bottom", "blue", "all")
+    make_database(tmp_path, monkeypatch, [first, second])
+
+    response = app.test_client().get("/api/garments")
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "garments": [first.to_dict(), second.to_dict()]
+    }
+
+
+def test_api_garments_empty_returns_empty_list(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+
+    response = app.test_client().get("/api/garments")
+
+    assert response.get_json() == {"garments": []}
+
+
+def test_api_garments_filters_by_category(tmp_path, monkeypatch):
+    top = Garment("White tee", "top", "white", "summer")
+    bottom = Garment("Blue jeans", "bottom", "blue", "all")
+    make_database(tmp_path, monkeypatch, [top, bottom])
+
+    response = app.test_client().get("/api/garments?category=top")
+    data = response.get_json()
+
+    assert len(data["garments"]) == 1
+    assert data["garments"][0]["name"] == top.name
+
+
+def test_api_garments_combines_filters(tmp_path, monkeypatch):
+    match = Garment("Casual white tee", "top", "white", "summer", modes=["casual"])
+    garments = [
+        match,
+        Garment("Formal white tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Casual white tee", "bottom", "white", "summer", modes=["casual"]),
+        Garment("Casual white tee", "top", "red", "summer", modes=["casual"]),
+        Garment("Casual white tee", "top", "white", "winter", modes=["casual"]),
+        Garment("Casual white tee", "top", "white", "summer", modes=["formal"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+
+    response = app.test_client().get(
+        "/api/garments?"
+        "name=%20Casual%20white%20tee%20&category=%20top%20&color=%20white%20"
+        "&season=%20summer%20&mode=%20casual%20"
+    )
+
+    assert response.get_json()["garments"] == [match.to_dict()]
+
+
+def test_api_garments_ignores_empty_filter(tmp_path, monkeypatch):
+    first = Garment("White tee", "top", "white", "summer")
+    second = Garment("Blue jeans", "bottom", "blue", "all")
+    make_database(tmp_path, monkeypatch, [first, second])
+
+    response = app.test_client().get("/api/garments?color=")
+
+    assert response.get_json() == {
+        "garments": [first.to_dict(), second.to_dict()]
+    }
+
+
+def test_api_modes_includes_defaults_and_custom(tmp_path, monkeypatch):
+    garment = Garment("Brunch dress", "top", "pink", "summer", modes=["brunch"])
+    make_database(tmp_path, monkeypatch, [garment])
+
+    response = app.test_client().get("/api/modes")
+    modes = response.get_json()["modes"]
+
+    assert "casual" in modes
+    assert "brunch" in modes
+
+
+def test_api_post_creates_garment(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    body = {
+        "name": "  White tee ",
+        "category": "TOP",
+        "color": "White",
+        "season": "summer",
+        "modes": ["Casual"],
+    }
+
+    response = app.test_client().post("/api/garments", json=body)
+    garment = response.get_json()["garment"]
+
+    assert response.status_code == 201
+    assert garment == {
+        "name": "White tee",
+        "category": "top",
+        "color": "white",
+        "season": "summer",
+        "modes": ["casual"],
+    }
+
+
+def test_api_post_saves_to_database_and_returns_id(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    body = {
+        "name": "White tee",
+        "category": "top",
+        "color": "white",
+        "season": "summer",
+    }
+
+    response = app.test_client().post("/api/garments", json=body)
+
+    assert len(all_garments(tmp_path / "test.db")) == 1
+    assert response.get_json()["id"] == 1
+
+
+def test_api_post_invalid_category_returns_400(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    body = {
+        "name": "Hat",
+        "category": "hat",
+        "color": "white",
+        "season": "summer",
+    }
+
+    response = app.test_client().post("/api/garments", json=body)
+
+    assert response.status_code == 400
+    assert "category" in response.get_json()["error"]
+    assert all_garments(tmp_path / "test.db") == []
+
+
+def test_api_post_without_body_returns_400(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+
+    response = app.test_client().post("/api/garments")
+
+    assert response.status_code == 400
+
+
+def test_api_post_malformed_json_returns_400(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+
+    response = app.test_client().post(
+        "/api/garments",
+        data="{bad",
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+
+
+def test_api_post_then_get_includes_new_garment(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    body = {
+        "name": "White tee",
+        "category": "top",
+        "color": "white",
+        "season": "summer",
+    }
+    client = app.test_client()
+
+    client.post("/api/garments", json=body)
+    response = client.get("/api/garments")
+
+    assert response.get_json()["garments"][0]["name"] == "White tee"
+
+
+def test_api_outfit_returns_outfit(tmp_path, monkeypatch):
+    top = Garment("White tee", "top", "white", "summer", modes=["casual"])
+    bottom = Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"])
+    shoes = Garment("White sneakers", "shoes", "white", "summer", modes=["casual"])
+    make_database(tmp_path, monkeypatch, [top, bottom, shoes])
+
+    response = app.test_client().get("/api/outfit?mode=casual")
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["outfit"] == {
+        "top": top.to_dict(),
+        "bottom": bottom.to_dict(),
+        "shoes": shoes.to_dict(),
+    }
+    assert data["reason"] is None
+
+
+def test_api_outfit_no_outfit_returns_reason(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+
+    response = app.test_client().get("/api/outfit?mode=formal")
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["outfit"] is None
+    assert data["reason"]
+    assert "formal" in data["reason"]
+
+
+def test_api_outfit_requires_mode(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+
+    response = app.test_client().get("/api/outfit")
+
+    assert response.status_code == 400
+    assert response.get_json()["error"]
+
+
+def test_api_outfit_cleans_mode_text(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+
+    response = app.test_client().get("/api/outfit?mode=CASUAL")
+
+    assert response.status_code == 200
+    assert response.get_json()["outfit"] is not None
