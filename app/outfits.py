@@ -3,7 +3,18 @@ import random
 
 
 REQUIRED_SLOTS = ["top", "bottom", "shoes"]
-NEUTRAL_COLORS = ["black", "white", "gray", "grey", "beige", "navy", "tan"]
+NEUTRAL_COLORS = [
+    "black",
+    "white",
+    "gray",
+    "grey",
+    "beige",
+    "navy",
+    "tan",
+    "off-white",
+    "cream",
+    "ivory",
+]
 
 
 def colors_clash(first, second):

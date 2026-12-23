@@ -147,6 +147,13 @@ def test_neutral_and_matching_colors_do_not_clash():
     assert not colors_clash(red, red)
 
 
+def test_off_white_is_neutral():
+    top = Garment("Off-white top", "top", "off-white", "all")
+    bottom = Garment("Pink pants", "bottom", "pink", "all")
+
+    assert not colors_clash(top, bottom)
+
+
 def test_outfit_with_clashing_pair_is_invalid():
     outfit = {
         "top": Garment("Red tee", "top", "red", "all"),
