@@ -31,7 +31,7 @@ def garment_json(garment):
 
 @app.route("/")
 def home():
-    return "Outfit Maker - Find your perfect look"
+    return render_template("index.html")
 
 
 @app.route("/health")
@@ -68,7 +68,8 @@ def api_add_garment():
 
     init_db(DATABASE_PATH)
     garment_id = add_garment(DATABASE_PATH, garment)
-    return {"id": garment_id, "garment": garment.to_dict()}, 201
+    garment.id = garment_id
+    return {"id": garment_id, "garment": garment_json(garment)}, 201
 
 
 @app.route("/api/garments/<int:garment_id>", methods=["DELETE"])
@@ -111,6 +112,8 @@ def api_outfit():
         return {"outfit": None, "reason": explain_no_outfit(closet, mode)}
 
     return {
-        "outfit": {slot: garment.to_dict() for slot, garment in outfit.items()},
+        "outfit": {
+            slot: garment_json(garment) for slot, garment in outfit.items()
+        },
         "reason": None,
     }

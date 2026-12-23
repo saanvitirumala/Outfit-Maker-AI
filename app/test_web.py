@@ -161,6 +161,7 @@ def test_api_post_creates_garment(tmp_path, monkeypatch):
 
     assert response.status_code == 201
     assert garment == {
+        "id": 1,
         "name": "White tee",
         "category": "top",
         "color": "white",
@@ -327,9 +328,9 @@ def test_api_outfit_returns_outfit(tmp_path, monkeypatch):
     assert response.status_code == 200
     data = response.get_json()
     assert data["outfit"] == {
-        "top": top.to_dict(),
-        "bottom": bottom.to_dict(),
-        "shoes": shoes.to_dict(),
+        "top": {"id": 1, **top.to_dict()},
+        "bottom": {"id": 2, **bottom.to_dict()},
+        "shoes": {"id": 3, **shoes.to_dict()},
     }
     assert data["reason"] is None
 
