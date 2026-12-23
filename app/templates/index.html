@@ -1,1 +1,59 @@
-<h1>Outfit Maker</h1>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Outfit Maker</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="#top">Outfit Maker</a>
+      <ul>
+        <li><a href="#closet">Closet</a></li>
+        <li><a href="#outfit">Outfit</a></li>
+        <li><a href="#today">Today</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <h1>Wear more of what you own.</h1>
+      <p class="lead">Your whole closet in one place, ready to become an outfit.</p>
+      <p class="actions">
+        <a class="button" href="#outfit">Build an outfit</a>
+        <a class="button quiet" href="#closet">See your closet</a>
+      </p>
+      <div class="drape" aria-hidden="true"><i></i><i></i><i></i></div>
+    </section>
+
+    <section class="wrap section reveal" id="closet" aria-labelledby="closet-title">
+      <h2 id="closet-title">Your closet</h2>
+      <p class="lead">Everything you own, easy to find.</p>
+      <div class="grid" id="closet-grid">
+        <article class="card"><span class="swatch" style="--c:#e9e6df"></span><h3>Tops</h3><p>Tees, shirts and sweaters.</p></article>
+        <article class="card"><span class="swatch" style="--c:#41597a"></span><h3>Bottoms</h3><p>Jeans, trousers and skirts.</p></article>
+        <article class="card"><span class="swatch" style="--c:#9a6b4f"></span><h3>Shoes</h3><p>Sneakers, boots and more.</p></article>
+      </div>
+    </section>
+
+    <section class="wrap section reveal" id="outfit" aria-labelledby="outfit-title">
+      <h2 id="outfit-title">Build an outfit</h2>
+      <p class="lead">Pick a mode and get a top, bottom and shoes that work.</p>
+      <div class="card panel"><p>The outfit builder is coming soon.</p></div>
+    </section>
+
+    <section class="wrap section reveal" id="today" aria-labelledby="today-title">
+      <h2 id="today-title">Today’s outfit</h2>
+      <p class="lead">Chosen for the weather outside.</p>
+      <div class="card panel"><p>Weather-based outfits are coming soon.</p></div>
+    </section>
+  </main>
+
+  <footer class="wrap"><p>Outfit Maker</p></footer>
+</body>
+</html>
