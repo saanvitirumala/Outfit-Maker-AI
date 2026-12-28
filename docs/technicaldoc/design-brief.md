@@ -1,6 +1,6 @@
 # Outfit Maker Design Brief
 
-Give this file to every AI UI session, along with the developer reference and the API contract.
+Give this file to every AI session, along with the developer reference and the API contract.
 
 ## Goal
 
@@ -17,10 +17,33 @@ A clean, flowy, user-friendly interface in the style of apple.com. Match the sty
 7. Design mobile first, then desktop.
 8. No heavy libraries. Use plain CSS and vanilla JavaScript.
 9. Text contrast must stay readable in both light and dark mode.
+10. Show data with `textContent`, never `innerHTML`.
+
+## Friendliness
+
+- A first-time user should know what to do without instructions.
+- Empty states say what to do next.
+- Errors use plain words and say how to fix the problem.
+- Loading, success and failure are always visible.
+- Forms are short, labeled and usable with a keyboard.
+- Buttons are easy to tap on a phone.
+- Ask before deleting.
+
+## Features to design for
+
+- Closet, outfit builder and Today's Outfit.
+- Photo uploads, photo scanning with a review screen, and favorites.
+- Installable app.
+
+Planned:
+
+- Weather for the user's location, with city search if location is denied. Albany is the default.
+- A password login page in the same style.
 
 ## Scope for AI sessions
 
-- Edit only the `templates/` and `static/` folders.
-- Do not change `closet.py`, `outfits.py`, `database.py`, `web.py` or any test file.
-- Use only the routes listed in the API contract.
+- For design-only work, edit only `app/templates/` and `app/static/`.
+- For features that need backend changes, show a plan first and wait for approval.
+- Update the API contract before changing a route. Use only routes listed there.
+- Keep keys and passwords out of code, Git, logs and the browser.
 - Run `pytest` afterward. All tests must still pass.

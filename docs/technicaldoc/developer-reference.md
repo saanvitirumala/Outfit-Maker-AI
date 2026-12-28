@@ -20,13 +20,14 @@ Outfit Maker is a wardrobe app. A user adds the clothes they own, the app organi
 
 Virtual try-on, retailer and affiliate links, friend ratings, trend alerts and laundry tracking. Each of these is large enough to be its own project.
 
-### Planned stack
+### Stack
 
 - Python for all application logic.
 - Flask for the web layer.
-- SQLite for storage, replacing the JSON file.
+- SQLite for web app storage. The terminal menu still uses the JSON file.
 - Plain HTML and CSS for pages.
-- A vision AI API for photo tagging.
+- Gemini API for photo tagging.
+- Vanilla JavaScript, installable as a PWA.
 
 ## 2. Development environment
 
@@ -35,7 +36,7 @@ Virtual try-on, retailer and affiliate links, friend ratings, trend alerts and l
 | Operating system | Windows |
 | Python | 3.15.3 |
 | Editor | Visual Studio Code with the Microsoft Python extension |
-| AI assistant | GitHub Copilot (Copilot Free now, Copilot Student after approval) |
+| AI assistant | GitHub Copilot, Claude, and Google Antigravity |
 | Virtual environment | `.venv` in the project root |
 | Testing | pytest 9.2.0, installed in .venv |
 
@@ -52,6 +53,19 @@ If PowerShell blocks the activation script, run `Set-ExecutionPolicy -Scope Curr
 ### Running code
 
 Run a file from the project root with `python filename.py`. The play button in VS Code does the same thing and also activates the virtual environment.
+
+### Running the web app
+
+From the project root in PowerShell:
+
+```
+.venv\Scripts\Activate.ps1
+cd app
+$env:GEMINI_API_KEY="your-key-here"
+flask --app web run --debug
+```
+
+Open `http://127.0.0.1:5000/`. The key is only needed for photo scanning and lasts for that terminal. Never commit it. Use debug mode only on your own computer.
 
 ### Notes on the environment
 
@@ -92,7 +106,7 @@ Outfit Maker AI/
 
 ### closet.py
 
-This module holds the data model. It has no input or output code, so the menu and the future Flask app can both import it.
+This module holds the data model. It has no input or output code, so the menu and the Flask app can both import it.
 
 ### Module-level helpers
 
@@ -272,7 +286,7 @@ The closet is saved as a JSON list. Each item is one garment, written by `to_dic
 ]
 ```
 
-The file is created by the first save. It is replaced by a SQLite database in Project 3. It sits in the same folder as main.py. Files saved before modes existed have no modes key and load with an empty list.
+The file is created by the first save. The web app uses the SQLite database instead. It sits in the same folder as main.py. Files saved before modes existed have no modes key and load with an empty list.
 
 ## 6. Testing
 
@@ -318,7 +332,7 @@ The 141 tests cover closet search and mode handling, SQLite storage and legacy `
 - Accessories are not included in outfits yet.
 - The color rule uses a short fixed list of neutrals. It does not know that some bright colors go together.
 - `build_outfit` builds every combination, which grows quickly for a very large closet.
-- Outfits are not saved yet.
+- There is no login yet, so the app should not be put online.
 - Weather location is currently fixed to Albany, NY.
 - The menu code in main.py has no automated tests.
 - Rain status is displayed in the Today's Outfit card, but does not yet filter for waterproof garments or umbrellas.
@@ -333,6 +347,7 @@ The 141 tests cover closet search and mode handling, SQLite storage and legacy `
 | Project 4 | Weather API for the Today's Outfit card (Delivery 5) | Complete |
 | Project 5 | Photo uploads, favorites, PWA, and Gemini photo scanning (Delivery 6) | Complete |
 | Integration | Combine all pieces into one web app | Planned |
+| Next | Weather for any location, friendlier UI, password login, PythonAnywhere deployment | Planned |
 
 ### Project 1 checklist
 
@@ -380,6 +395,13 @@ The 141 tests cover closet search and mode handling, SQLite storage and legacy `
 - [x] Favorites save, view, and remove (handling deleted garments as `"Item removed"`)
 - [x] Installable PWA: `manifest.webmanifest`, original `192×192` and `512×512` PNG icons, and root-scoped `sw.js` that never caches `/api/*` or `/uploads/*`
 - [x] `tagger.py` with injectable `model_call`, header-only `GEMINI_API_KEY`, offline tests, and `/api/scan` review-before-save flow
+
+### Next checklist (planned, not built)
+
+- [ ] Browser location with city search fallback, Albany as the default
+- [ ] First-time user review: empty states, error messages, forms and phone layout
+- [ ] Password login, CSRF protection, login attempt limit and debug off in production
+- [ ] Deploy to PythonAnywhere after checking that Open-Meteo and Gemini are allowed, then add `requirements.txt`
 
 ## 10. Glossary
 
