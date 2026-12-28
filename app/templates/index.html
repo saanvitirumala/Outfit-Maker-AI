@@ -49,17 +49,34 @@
     <section class="wrap section reveal" id="outfit" aria-labelledby="outfit-title">
       <h2 id="outfit-title">Build an outfit</h2>
       <p class="lead">Pick a mode and get a top, bottom and shoes that work.</p>
-      <div class="card panel"><p>The outfit builder is coming soon.</p></div>
+      <div class="outfit-controls">
+        <select id="outfit-mode" aria-label="Outfit mode">
+          <option value="">Loading modes…</option>
+        </select>
+        <button type="button" class="button" id="build-outfit" disabled>Build outfit</button>
+        <button type="button" class="button quiet" id="shuffle-outfit" hidden>Shuffle</button>
+      </div>
+      <p id="outfit-status" role="status"></p>
+      <div class="grid outfit-grid" id="outfit-result"></div>
     </section>
 
     <section class="wrap section reveal" id="today" aria-labelledby="today-title">
       <h2 id="today-title">Today’s outfit</h2>
       <p class="lead">Chosen for the weather outside.</p>
-      <div class="card panel"><p>Weather-based outfits are coming soon.</p></div>
+      <div class="outfit-controls">
+        <select id="today-mode" aria-label="Today's outfit mode">
+          <option value="">Loading modes…</option>
+        </select>
+        <button type="button" class="button" id="load-today" disabled>Get today’s outfit</button>
+      </div>
+      <div id="today-weather" class="card weather-summary" hidden></div>
+      <p id="today-status" role="status"></p>
+      <div class="grid outfit-grid" id="today-result"></div>
     </section>
   </main>
 
   <footer class="wrap"><p>Outfit Maker</p></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="garment-form">
       <h3 id="editor-title">Add item</h3>

@@ -1,6 +1,6 @@
 # Outfit Maker Developer Reference
 
-By Saanvi. Last updated December 20, 2026.
+By Saanvi. Last updated December 28, 2026.
 
 This is a living reference for the Outfit Maker app. It records what exists, how it works, and why it was built that way. It is updated after each piece of the project is finished.
 
@@ -66,12 +66,21 @@ Outfit Maker AI/
     .venv/                private Python environment
     app/
         closet.py         data model: Garment and Closet
-        outfits.py        outfit builder and color rules
+        database.py       SQLite storage helpers
+        outfits.py        outfit builder, color rules, seasons and jacket slot
+        weather.py        Open-Meteo weather client (Albany, NY, no API key)
+        web.py            Flask routes and JSON API
         main.py           terminal menu
+        templates/        HTML pages (index.html, closet.html)
+        static/           plain CSS and vanilla JavaScript
         test_closet.py    pytest tests for closet.py
+        test_database.py  pytest tests for database.py
         test_outfits.py   pytest tests for outfits.py
+        test_weather.py   offline pytest tests for weather.py
+        test_web.py       pytest tests for web.py (including /api/today)
         test_main.py      pytest tests for search filter parsing
-        closet.json       saved closet data
+        closet.json       saved JSON closet data (Project 1)
+        closet.db         SQLite database used by the web app
 ```
 
 ## 4. Module reference
@@ -178,7 +187,9 @@ This module builds outfits from a closet. It has no input or output code. Each f
 Constants:
 
 - `REQUIRED_SLOTS` is `["top", "bottom", "shoes"]`. Each slot is a garment category.
-- `NEUTRAL_COLORS` lists the colors that go with anything: black, white, gray, grey, beige, navy, tan.
+- `JACKET_TEMP_F` is `65`. Below 65°F, weather-based outfits add a matching jacket if one is available.
+- `ALL_SEASONS` is `("all", "any")`. Garments marked with either value match every weather season.
+- `NEUTRAL_COLORS` lists the colors that go with anything: black, white, gray, grey, beige, navy, tan, off-white, cream, ivory.
 
 Functions:
 
@@ -186,19 +197,52 @@ Functions:
 |---|---|
 | colors_clash(first, second) | True when both garments have non-neutral colors and the colors differ |
 | is_valid_outfit(outfit) | True when no pair of garments in the outfit clashes. It checks every pair once with itertools.combinations |
-| build_outfit(closet, mode, rng=random) | Returns a dictionary with one garment per slot, all tagged for the mode, or None if no valid outfit exists |
-| missing_slots(closet, mode) | Returns the slots that have no garment for the mode |
-| explain_no_outfit(closet, mode) | Returns a sentence saying which slots have no garments, or that every combination clashes in color |
+| seasons_for_temp(temp_f) | Returns `["winter"]` below 45°F, `["fall", "spring"]` from 45°F to under 70°F, and `["summer"]` at 70°F and up |
+| matches_season(garment, seasons) | True when `seasons` is None, the garment is marked `"all"` or `"any"`, or its season is in `seasons` |
+| build_outfit(closet, mode, rng=random, seasons=None, include_jacket=False) | Returns a dictionary with one garment per required slot, filtered by optional `seasons`, or None if no valid outfit exists. When `include_jacket` is True, adds a non-clashing matching jacket if one exists (without blocking when none does) |
+| missing_slots(closet, mode, seasons=None) | Returns the required slots that have no garment for the mode (and optional seasons) |
+| explain_no_outfit(closet, mode, seasons=None) | Returns a sentence saying which slots have no garments (mentioning seasons when filtered), or that every combination clashes in color |
 | format_outfit(outfit) | Returns the outfit as text, one line per slot, such as `Top: White tee (white)` |
 
 How build_outfit works:
 
-1. For each slot, search the closet by category and mode. If any slot has no candidates, return None.
+1. For each required slot, search the closet by category and mode, then filter by `seasons` if provided. If any slot has no candidates, return None.
 2. Build every combination with `itertools.product`, one garment per slot, as a dictionary keyed by slot name.
 3. Keep only the combinations that pass `is_valid_outfit`.
-4. Return None if none remain. Otherwise return one chosen with `rng.choice`.
+4. Return None if none remain. Otherwise choose one with `rng.choice`.
+5. If `include_jacket` is True, search `jacket` candidates for the same mode and seasons, keep those that pass `is_valid_outfit({**outfit, "jacket": jacket})`, and add one chosen with `rng.choice` if any exist.
 
 The `rng` argument defaults to the random module. Tests pass `random.Random(seed)` to get repeatable results.
+
+### weather.py
+
+This module fetches current weather for Albany, NY from Open-Meteo using Python's built-in `urllib` and `json` (no API key and no extra packages).
+
+Constants:
+
+- `ALBANY_LOCATION` is `"Albany, NY"`.
+- `ALBANY_LAT` is `42.6526`, `ALBANY_LON` is `-73.7562`.
+- `OPEN_METEO_ENDPOINT` is `https://api.open-meteo.com/v1/forecast`.
+
+Classes and functions:
+
+| Item | Purpose |
+|---|---|
+| WeatherError | `RuntimeError` subclass raised with a clear message when the weather service fails or returns invalid/incomplete JSON |
+| build_url(latitude, longitude) | Builds the Open-Meteo URL requesting `temperature_2m`, `rain`, and `precipitation` in Fahrenheit |
+| fetch_url(url, timeout=5) | Opens the URL with `urllib.request.urlopen` and returns the UTF-8 response body |
+| parse_weather(raw_json, location) | Parses and validates Open-Meteo JSON, returning `{"temp_f": float, "raining": bool, "location": str}` |
+| get_weather(location, latitude, longitude, fetcher=fetch_url) | Calls `fetcher(url)` and returns parsed weather, or raises `WeatherError` on network/JSON errors |
+
+### web.py
+
+Flask server serving the web UI (`GET /`, legacy `GET /closet`, and `GET /static/...`) and the JSON API documented in `docs/api-contract.md`:
+
+- `GET /health`
+- `GET /api/garments`, `POST /api/garments`, `PUT /api/garments/<id>`, `DELETE /api/garments/<id>`
+- `GET /api/modes`
+- `GET /api/outfit?mode=...` (unchanged: ignores weather and omits jackets)
+- `GET /api/today?mode=...` (calls `get_weather()`, maps `temp_f` to seasons via `seasons_for_temp`, sets `include_jacket = temp_f < JACKET_TEMP_F`, and falls back gracefully without weather when `WeatherError` is raised)
 
 ## 5. Data format: closet.json
 
@@ -215,9 +259,9 @@ The file is created by the first save. It is replaced by a SQLite database in Pr
 
 ## 6. Testing
 
-Tests live next to the code in the app folder: `test_closet.py` for closet.py, `test_outfits.py` for outfits.py, and `test_main.py` for search filter parsing. Helpers such as `make_closet()`, `make_wardrobe()` and `make_two_top_wardrobe()` build the sample closets the tests share. Run all tests with `pytest`.
+Tests live next to the code in the app folder: `test_closet.py` (32), `test_database.py` (17), `test_main.py` (3), `test_outfits.py` (26), `test_weather.py` (9), and `test_web.py` (31). Helpers such as `make_closet()`, `make_wardrobe()`, `make_two_top_wardrobe()`, and `make_database()` build sample data the tests share. Run all tests from `app/` with `pytest`.
 
-The 40 tests cover closet search and mode handling, saving and loading through a temporary file, search filter parsing, and the outfit builder. The outfit tests check that the mode filter works, that a missing slot returns None, that a fixed seed repeats a choice, that every top can be chosen, the color clash rules, the explanations for a failed build, and the outfit text. Break-it checks were used on the outfit tests: each one fails when the code it protects is broken. The menu code in main.py has no automated tests.
+The 118 tests cover closet search and mode handling, SQLite storage, search filter parsing, outfit building (including season filtering and optional jackets), offline weather parsing and error handling (using a fake `fetcher` with no network calls), and all Flask routes including `/api/today` (normal cool weather with jacket, warm weather without jacket, weather failure fallback, no matching outfit reason, and missing mode 400). The menu code in main.py has no automated tests.
 
 ## 7. Design decisions
 
@@ -241,6 +285,11 @@ The 40 tests cover closet search and mode handling, saving and loading through a
 | build_outfit takes an rng argument that defaults to the random module | Tests pass a seeded random.Random to get repeatable results |
 | Every combination is built, then the valid ones are filtered and one is chosen at random | A valid outfit is found whenever one exists, instead of failing on an unlucky first pick |
 | Neutral colors never clash | A short fixed list keeps the color rule simple and testable |
+| Use Open-Meteo with Python's built-in `urllib` | No API key to store or leak and no extra dependencies on Python 3.15 |
+| Inject `fetcher` into `get_weather()` and monkeypatch `web.get_weather` in tests | Keeps weather and `/api/today` tests fast, deterministic, and completely offline |
+| Seasons map temperature ranges (`<45` winter, `45–<70` fall/spring, `>=70` summer) and treat `"all"`/`"any"` as always matching | Matches simple real-world dressing while keeping `/api/outfit` unchanged when `seasons` is None |
+| Jacket is optional below 65°F | Adds a matching non-clashing jacket when available without blocking users who have none |
+| `/api/today` falls back to weather-free selection on `WeatherError` | The app stays useful even when the weather service is unreachable |
 
 ## 8. Known limitations
 
@@ -249,13 +298,13 @@ The 40 tests cover closet search and mode handling, saving and loading through a
 - Custom modes work as tags. The outfit rules cannot know what a custom mode means.
 - A mode exists only while some garment uses it, because known modes are read from the closet.
 - Color and season are free text, so "navy" and "dark blue" are different values.
-- Outfits use only a top, bottom and shoes. Jackets and accessories are not included yet.
+- Accessories are not included in outfits yet.
 - The color rule uses a short fixed list of neutrals. It does not know that some bright colors go together.
-- Outfits ignore season and weather. Garments with the season "all" are not treated specially yet.
 - `build_outfit` builds every combination, which grows quickly for a very large closet.
 - Outfits are not saved yet.
+- Weather location is currently fixed to Albany, NY.
 - The menu code in main.py has no automated tests.
-- Garments have no unique ID yet. IDs will arrive with the database.
+- Rain status is displayed in the Today's Outfit card, but does not yet filter for waterproof garments or umbrellas.
 
 ## 9. Roadmap
 
@@ -263,8 +312,8 @@ The 40 tests cover closet search and mode handling, saving and loading through a
 |---|---|---|
 | Project 1 | Closet command-line program: model, search, JSON save and load, menu | Complete |
 | Project 2 | Outfit rules engine with pytest | Complete |
-| Project 3 | Flask and SQLite closet web page | Planned |
-| Project 4 | Weather API for the Today's Outfit card | Planned |
+| Project 3 | Flask and SQLite closet web app (Deliveries 2–4) | Complete |
+| Project 4 | Weather API for the Today's Outfit card (Delivery 5) | Complete |
 | Project 5 | Photo tagging with a vision AI API | Planned |
 | Integration | Combine all pieces into one web app | Planned |
 
@@ -290,6 +339,22 @@ The 40 tests cover closet search and mode handling, saving and loading through a
 - [x] Color clash rules
 - [x] Explanation when no outfit can be built
 - [x] Outfit display and menu option
+
+### Project 3 checklist
+
+- [x] SQLite database storage and CRUD API routes
+- [x] Closet browse, search, filters, add, edit (including modes), and delete UI
+- [x] Outfit builder UI with mode picker, shuffle, and no-outfit reason
+- [x] UI polish: scroll reveals, loading placeholders, toast notifications, keyboard/focus/contrast, mobile and dark mode
+
+### Project 4 checklist
+
+- [x] `weather.py` using Open-Meteo (Albany, NY, no API key) with offline tests
+- [x] Season mapping (`<45°F` winter, `45–<70°F` fall/spring, `>=70°F` summer) with `"all"`/`"any"` always matching
+- [x] Optional jacket slot below `65°F` (never blocks the outfit)
+- [x] `GET /api/today?mode=` matching `docs/api-contract.md` with `/api/outfit` unchanged
+- [x] Tests for `/api/today` (normal weather, warm no-jacket, weather failure, no match, missing mode)
+- [x] Today's Outfit UI card showing weather, optional jacket, `weather_error`, and `null` outfit reason
 
 ## 10. Glossary
 

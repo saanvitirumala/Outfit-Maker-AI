@@ -10,7 +10,13 @@ from database import (
     load_closet,
     update_garment,
 )
-from outfits import build_outfit, explain_no_outfit
+from outfits import (
+    JACKET_TEMP_F,
+    build_outfit,
+    explain_no_outfit,
+    seasons_for_temp,
+)
+from weather import WeatherError, get_weather
 
 
 app = Flask(__name__)
@@ -116,4 +122,50 @@ def api_outfit():
             slot: garment_json(garment) for slot, garment in outfit.items()
         },
         "reason": None,
+    }
+
+
+@app.route("/api/today")
+def api_today():
+    mode = filter_value("mode")
+    if mode is None:
+        return {"error": "mode is required."}, 400
+
+    mode = clean_mode(mode)
+    closet = load_closet(DATABASE_PATH)
+
+    weather = None
+    seasons = None
+    weather_error = None
+    include_jacket = False
+    try:
+        weather = get_weather()
+        seasons = seasons_for_temp(weather["temp_f"])
+        include_jacket = weather["temp_f"] < JACKET_TEMP_F
+    except WeatherError as error:
+        weather_error = str(error)
+
+    outfit = build_outfit(
+        closet,
+        mode,
+        seasons=seasons,
+        include_jacket=include_jacket,
+    )
+    if outfit is None:
+        return {
+            "weather": weather,
+            "seasons": seasons,
+            "outfit": None,
+            "reason": explain_no_outfit(closet, mode, seasons=seasons),
+            "weather_error": weather_error,
+        }
+
+    return {
+        "weather": weather,
+        "seasons": seasons,
+        "outfit": {
+            slot: garment_json(garment) for slot, garment in outfit.items()
+        },
+        "reason": None,
+        "weather_error": weather_error,
     }

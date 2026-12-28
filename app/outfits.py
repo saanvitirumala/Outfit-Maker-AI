@@ -3,6 +3,8 @@ import random
 
 
 REQUIRED_SLOTS = ["top", "bottom", "shoes"]
+JACKET_TEMP_F = 65
+ALL_SEASONS = ("all", "any")
 NEUTRAL_COLORS = [
     "black",
     "white",
@@ -32,10 +34,33 @@ def is_valid_outfit(outfit):
     return True
 
 
-def build_outfit(closet, mode, rng=random):
+def seasons_for_temp(temp_f):
+    if temp_f < 45:
+        return ["winter"]
+    if temp_f < 70:
+        return ["fall", "spring"]
+    return ["summer"]
+
+
+def matches_season(garment, seasons):
+    if seasons is None:
+        return True
+    garment_season = garment.season.strip().lower()
+    allowed = {season.lower() for season in seasons}
+    return garment_season in ALL_SEASONS or garment_season in allowed
+
+
+def _candidates(closet, slot, mode, seasons=None):
+    matches = closet.search(category=slot, mode=mode)
+    if seasons is None:
+        return matches
+    return [garment for garment in matches if matches_season(garment, seasons)]
+
+
+def build_outfit(closet, mode, rng=random, seasons=None, include_jacket=False):
     candidate_lists = []
     for slot in REQUIRED_SLOTS:
-        candidates = closet.search(category=slot, mode=mode)
+        candidates = _candidates(closet, slot, mode, seasons=seasons)
         if not candidates:
             return None
         candidate_lists.append(candidates)
@@ -49,21 +74,37 @@ def build_outfit(closet, mode, rng=random):
 
     if not valid_outfits:
         return None
-    return rng.choice(valid_outfits)
+    outfit = rng.choice(valid_outfits)
+    if include_jacket:
+        jackets = _candidates(closet, "jacket", mode, seasons=seasons)
+        matching = [
+            jacket
+            for jacket in jackets
+            if is_valid_outfit({**outfit, "jacket": jacket})
+        ]
+        if matching:
+            outfit["jacket"] = rng.choice(matching)
+    return outfit
 
 
-def missing_slots(closet, mode):
+def missing_slots(closet, mode, seasons=None):
     missing = []
     for slot in REQUIRED_SLOTS:
-        candidates = closet.search(category=slot, mode=mode)
+        candidates = _candidates(closet, slot, mode, seasons=seasons)
         if not candidates:
             missing.append(slot)
     return missing
 
 
-def explain_no_outfit(closet, mode):
-    missing = missing_slots(closet, mode)
+def explain_no_outfit(closet, mode, seasons=None):
+    missing = missing_slots(closet, mode, seasons=seasons)
     if missing:
+        if seasons:
+            season_text = " or ".join(seasons)
+            return (
+                f"No {mode} garments for {season_text} "
+                f"for: {', '.join(missing)}."
+            )
         return f"No {mode} garments for: {', '.join(missing)}."
     return f"Every {mode} combination clashes in color."
 

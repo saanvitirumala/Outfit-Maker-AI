@@ -2,6 +2,7 @@ import web
 
 from closet import Garment
 from database import add_garment, all_garments, init_db
+from weather import WeatherError
 from web import app
 
 
@@ -373,3 +374,106 @@ def test_api_outfit_cleans_mode_text(tmp_path, monkeypatch):
 
     assert response.status_code == 200
     assert response.get_json()["outfit"] is not None
+
+
+def test_api_today_returns_weather_seasons_and_jacket(tmp_path, monkeypatch):
+    top = Garment("Gray sweater", "top", "gray", "fall", modes=["casual"])
+    bottom = Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"])
+    shoes = Garment("Black boots", "shoes", "black", "any", modes=["casual"])
+    jacket = Garment("Black jacket", "jacket", "black", "fall", modes=["casual"])
+    make_database(tmp_path, monkeypatch, [top, bottom, shoes, jacket])
+    fake_weather = {"temp_f": 58.2, "raining": False, "location": "Albany, NY"}
+    monkeypatch.setattr(web, "get_weather", lambda: fake_weather)
+
+    response = app.test_client().get("/api/today?mode=casual")
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "weather": fake_weather,
+        "seasons": ["fall", "spring"],
+        "outfit": {
+            "top": {"id": 1, **top.to_dict()},
+            "bottom": {"id": 2, **bottom.to_dict()},
+            "shoes": {"id": 3, **shoes.to_dict()},
+            "jacket": {"id": 4, **jacket.to_dict()},
+        },
+        "reason": None,
+        "weather_error": None,
+    }
+
+
+def test_api_today_omits_jacket_when_warm(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+        Garment("Black jacket", "jacket", "black", "all", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+    monkeypatch.setattr(
+        web,
+        "get_weather",
+        lambda: {"temp_f": 75.0, "raining": False, "location": "Albany, NY"},
+    )
+
+    response = app.test_client().get("/api/today?mode=casual")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["seasons"] == ["summer"]
+    assert "jacket" not in data["outfit"]
+
+
+def test_api_today_weather_failure_falls_back_without_weather(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+
+    def fail_weather():
+        raise WeatherError("Weather service unavailable.")
+
+    monkeypatch.setattr(web, "get_weather", fail_weather)
+
+    response = app.test_client().get("/api/today?mode=casual")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["weather"] is None
+    assert data["seasons"] is None
+    assert data["weather_error"] == "Weather service unavailable."
+    assert data["outfit"] is not None
+    assert "jacket" not in data["outfit"]
+    assert data["reason"] is None
+
+
+def test_api_today_no_matching_outfit_returns_reason(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+    fake_weather = {"temp_f": 30.0, "raining": True, "location": "Albany, NY"}
+    monkeypatch.setattr(web, "get_weather", lambda: fake_weather)
+
+    response = app.test_client().get("/api/today?mode=casual")
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["weather"] == fake_weather
+    assert data["seasons"] == ["winter"]
+    assert data["outfit"] is None
+    assert "winter" in data["reason"]
+    assert data["weather_error"] is None
+
+
+def test_api_today_requires_mode(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+
+    response = app.test_client().get("/api/today")
+
+    assert response.status_code == 400
+    assert response.get_json()["error"]
