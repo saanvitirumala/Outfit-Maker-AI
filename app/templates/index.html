@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#41597a">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
   <title>Outfit Maker</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=2">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -16,6 +19,7 @@
         <li><a href="#closet">Closet</a></li>
         <li><a href="#outfit">Outfit</a></li>
         <li><a href="#today">Today</a></li>
+        <li><a href="#favorites">Favorites</a></li>
       </ul>
     </nav>
   </header>
@@ -41,6 +45,8 @@
         <input name="season" placeholder="Season" aria-label="Season">
         <select name="mode" id="mode-filter" aria-label="Mode"><option value="">All modes</option></select>
         <button type="button" class="button" id="add">Add item</button>
+        <button type="button" class="button quiet" id="scan-photo">Scan photo</button>
+        <input type="file" id="scan-input" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
       </div>
       <p id="status" role="status"></p>
       <div class="grid" id="closet-grid"></div>
@@ -55,6 +61,7 @@
         </select>
         <button type="button" class="button" id="build-outfit" disabled>Build outfit</button>
         <button type="button" class="button quiet" id="shuffle-outfit" hidden>Shuffle</button>
+        <button type="button" class="button quiet" id="save-outfit-fav" hidden>Save favorite</button>
       </div>
       <p id="outfit-status" role="status"></p>
       <div class="grid outfit-grid" id="outfit-result"></div>
@@ -68,10 +75,18 @@
           <option value="">Loading modes…</option>
         </select>
         <button type="button" class="button" id="load-today" disabled>Get today’s outfit</button>
+        <button type="button" class="button quiet" id="save-today-fav" hidden>Save favorite</button>
       </div>
       <div id="today-weather" class="card weather-summary" hidden></div>
       <p id="today-status" role="status"></p>
       <div class="grid outfit-grid" id="today-result"></div>
+    </section>
+
+    <section class="wrap section reveal" id="favorites" aria-labelledby="favorites-title">
+      <h2 id="favorites-title">Favorites</h2>
+      <p class="lead">Outfits you saved for later.</p>
+      <p id="favorites-status" role="status"></p>
+      <div class="favorites-list" id="favorites-list"></div>
     </section>
   </main>
 
@@ -80,16 +95,40 @@
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="garment-form">
       <h3 id="editor-title">Add item</h3>
+      <p id="scan-note" class="scan-note" role="status" hidden></p>
       <label>Name <input name="name" required></label>
       <label>Category <select name="category"><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select></label>
       <label>Color <input name="color" required></label>
       <label>Season <input name="season" required placeholder="all, summer, winter"></label>
       <fieldset><legend>Modes</legend><div id="mode-boxes"></div></fieldset>
-      <label>New mode (optional) <input name="custom"></label>
+      <label>New mode (optional, comma-separated) <input name="custom"></label>
+      <div class="photo-field">
+        <label for="garment-photo">Photo (optional, max 5 MB)</label>
+        <input type="file" id="garment-photo" accept="image/jpeg,image/png,image/gif,image/webp">
+        <div id="photo-preview-row" class="photo-preview-row" hidden>
+          <img id="photo-preview" alt="Selected garment photo preview">
+          <button type="button" class="link" id="remove-photo">Remove photo</button>
+        </div>
+      </div>
       <p id="form-error" role="alert"></p>
       <div class="row"><button class="button">Save</button><button type="button" class="button quiet" id="cancel">Cancel</button></div>
     </form>
   </dialog>
-  <script src="/static/app.js" defer></script>
+  <dialog id="preview" class="preview-dialog" aria-labelledby="preview-title">
+    <button type="button" class="close-btn" id="close-preview" aria-label="Close preview">×</button>
+    <div id="preview-media" class="preview-media"></div>
+    <h3 id="preview-title"></h3>
+    <dl class="preview-details">
+      <div><dt>Category</dt><dd id="preview-category"></dd></div>
+      <div><dt>Color</dt><dd id="preview-color"></dd></div>
+      <div><dt>Season</dt><dd id="preview-season"></dd></div>
+      <div><dt>Modes</dt><dd id="preview-modes"></dd></div>
+    </dl>
+    <div class="row preview-actions">
+      <button type="button" class="button" id="preview-edit">Edit</button>
+      <button type="button" class="button quiet" id="preview-delete">Delete</button>
+    </div>
+  </dialog>
+  <script src="/static/app.js?v=2" defer></script>
 </body>
 </html>

@@ -1,9 +1,17 @@
+import io
+import sqlite3
+from pathlib import Path
+
 import web
 
 from closet import Garment
 from database import add_garment, all_garments, init_db
+from tagger import TaggerError
 from weather import WeatherError
 from web import app
+
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 
 
 def make_database(tmp_path, monkeypatch, garments):
@@ -477,3 +485,219 @@ def test_api_today_requires_mode(tmp_path, monkeypatch):
 
     assert response.status_code == 400
     assert response.get_json()["error"]
+
+
+def test_legacy_database_migrates_photo_column(tmp_path, monkeypatch):
+    path = tmp_path / "legacy.db"
+    conn = sqlite3.connect(path)
+    conn.execute(
+        """
+        CREATE TABLE garments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            color TEXT NOT NULL,
+            season TEXT NOT NULL,
+            modes TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO garments (name, category, color, season, modes) VALUES (?, ?, ?, ?, ?)",
+        ("Legacy tee", "top", "white", "summer", '["casual"]'),
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(web, "DATABASE_PATH", path)
+
+    response = app.test_client().get("/api/garments")
+    assert response.status_code == 200
+    assert response.get_json()["garments"][0]["name"] == "Legacy tee"
+
+
+def test_photo_upload_serve_replace_and_delete(tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    make_database(tmp_path, monkeypatch, [Garment("White tee", "top", "white", "summer")])
+    monkeypatch.setattr(web, "UPLOAD_DIR", upload_dir)
+    client = app.test_client()
+
+    # Upload first photo
+    upload = client.post(
+        "/api/garments/1/photo",
+        data={"photo": (io.BytesIO(PNG_BYTES), "shirt.png")},
+        content_type="multipart/form-data",
+    )
+    assert upload.status_code == 200
+    first_url = upload.get_json()["photo_url"]
+    assert first_url.startswith("/uploads/")
+    first_name = first_url.rsplit("/", 1)[1]
+    assert (upload_dir / first_name).is_file()
+
+    # Serve uploaded photo
+    with client.get(first_url) as served:
+        assert served.status_code == 200
+        assert served.data == PNG_BYTES
+
+    # Updating text fields keeps the uploaded photo
+    put_res = client.put(
+        "/api/garments/1",
+        json={
+            "name": "Cream tee",
+            "category": "top",
+            "color": "cream",
+            "season": "summer",
+            "modes": ["casual"],
+        },
+    )
+    assert put_res.get_json()["garment"]["photo_url"] == first_url
+
+    # Delete photo endpoint removes file and clears URL
+    del_photo = client.delete("/api/garments/1/photo")
+    assert del_photo.status_code == 200
+    assert "photo_url" not in del_photo.get_json()["garment"]
+    assert not (upload_dir / first_name).exists()
+
+
+def test_photo_upload_rejects_fake_image_and_traversal(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [Garment("White tee", "top", "white", "summer")])
+    monkeypatch.setattr(web, "UPLOAD_DIR", tmp_path / "uploads")
+    client = app.test_client()
+
+    bad = client.post(
+        "/api/garments/1/photo",
+        data={"photo": (io.BytesIO(b"not an image"), "fake.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert bad.status_code == 400
+    assert "JPEG, PNG, GIF, or WebP" in bad.get_json()["error"]
+
+    traversal = client.get("/uploads/..%2Fweb.py")
+    assert traversal.status_code == 404
+
+
+def test_delete_garment_deletes_photo_file(tmp_path, monkeypatch):
+    upload_dir = tmp_path / "uploads"
+    make_database(tmp_path, monkeypatch, [Garment("White tee", "top", "white", "summer")])
+    monkeypatch.setattr(web, "UPLOAD_DIR", upload_dir)
+    client = app.test_client()
+
+    upload = client.post(
+        "/api/garments/1/photo",
+        data={"photo": (io.BytesIO(PNG_BYTES), "shirt.png")},
+        content_type="multipart/form-data",
+    )
+    filename = upload.get_json()["photo_url"].rsplit("/", 1)[1]
+    assert (upload_dir / filename).is_file()
+
+    assert client.delete("/api/garments/1").status_code == 200
+    assert not (upload_dir / filename).exists()
+
+
+def test_favorites_save_list_remove_and_handle_deleted_garment(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+    client = app.test_client()
+
+    created = client.post(
+        "/api/favorites",
+        json={"mode": "Casual", "outfit": {"top": 1, "bottom": 2, "shoes": 3}},
+    )
+    assert created.status_code == 201
+    fav_id = created.get_json()["id"]
+
+    # Delete one garment used by the favorite
+    assert client.delete("/api/garments/2").status_code == 200
+
+    listing = client.get("/api/favorites")
+    assert listing.status_code == 200
+    items = listing.get_json()["favorites"][0]["items"]
+    by_slot = {item["slot"]: item for item in items}
+    assert by_slot["top"]["missing"] is False
+    assert by_slot["top"]["garment"]["name"] == "White tee"
+    assert by_slot["bottom"]["missing"] is True
+    assert by_slot["bottom"]["garment"] is None
+
+    assert client.delete(f"/api/favorites/{fav_id}").status_code == 200
+    assert client.get("/api/favorites").get_json()["favorites"] == []
+
+
+def test_favorites_validation_and_404(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    client = app.test_client()
+
+    assert client.post("/api/favorites", json={"outfit": {"top": 1}}).status_code == 400
+    assert client.post("/api/favorites", json={"mode": "casual", "outfit": {}}).status_code == 400
+    assert client.delete("/api/favorites/99").status_code == 404
+
+
+def test_api_scan_returns_suggestion_without_saving(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    monkeypatch.setattr(
+        web,
+        "scan_garment",
+        lambda _data, _mime: {
+            "name": "White crew tee",
+            "category": "top",
+            "color": "white",
+            "season": "summer",
+            "modes": ["casual"],
+        },
+    )
+    client = app.test_client()
+
+    res = client.post(
+        "/api/scan",
+        data={"photo": (io.BytesIO(PNG_BYTES), "tee.png")},
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 200
+    assert res.get_json()["suggestion"]["name"] == "White crew tee"
+    # Confirm nothing was saved to the closet before user confirmation
+    assert all_garments(tmp_path / "test.db") == []
+
+
+def test_api_scan_handles_errors_and_invalid_files(tmp_path, monkeypatch):
+    make_database(tmp_path, monkeypatch, [])
+    client = app.test_client()
+
+    # Fake image rejected before calling model
+    bad = client.post(
+        "/api/scan",
+        data={"photo": (io.BytesIO(b"hello"), "bad.png")},
+        content_type="multipart/form-data",
+    )
+    assert bad.status_code == 400
+
+    # Missing key -> 503
+    def missing_key(_data, _mime):
+        raise TaggerError("GEMINI_API_KEY is not set.", status_code=503)
+
+    monkeypatch.setattr(web, "scan_garment", missing_key)
+    res = client.post(
+        "/api/scan",
+        data={"photo": (io.BytesIO(PNG_BYTES), "tee.png")},
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 503
+    assert "GEMINI_API_KEY" in res.get_json()["error"]
+
+
+def test_pwa_manifest_icons_and_service_worker():
+    client = app.test_client()
+
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.get_json()["name"] == "Outfit Maker"
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    sw_text = sw.data.decode("utf-8")
+    assert '"/api/"' in sw_text
+    assert '"/uploads/"' in sw_text
+
+    assert Path(web.app.static_folder, "icon-192.png").read_bytes().startswith(b"\x89PNG")
+    assert Path(web.app.static_folder, "icon-512.png").read_bytes().startswith(b"\x89PNG")

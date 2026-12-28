@@ -83,3 +83,81 @@ Same as `/api/outfit`, but chosen for the current weather. The outfit may also i
 - When `outfit` is `null`, `reason` explains why.
 - `jacket` appears in `outfit` only when one was chosen.
 - 400 if `mode` is missing.
+
+## Available in Project 5
+
+Garment objects may include an optional `"photo_url": "/uploads/<filename>"` field when a photo has been uploaded. When a garment has no photo, `photo_url` is omitted.
+
+### POST /api/garments/{id}/photo
+
+Accepts `multipart/form-data` with a `photo` file field. Only real JPEG, PNG, GIF, or WebP images up to 5 MB are accepted (checked by file signature, not just filename). Saved under a generated UUID filename.
+
+- 200: `{"photo_url": "/uploads/<uuid>.<ext>", "garment": Garment}`
+- 400: missing file or unsupported/invalid image
+- 404: `{"error": "garment not found."}`
+- 413: file larger than 5 MB
+
+### DELETE /api/garments/{id}/photo
+
+Removes the uploaded photo from the garment and deletes the file from disk.
+
+- 200: `{"garment": Garment}`
+- 404: `{"error": "garment not found."}`
+
+### GET /uploads/{filename}
+
+Serves a validated uploaded photo from `app/uploads/`. Returns 404 if the filename is invalid or does not exist.
+
+### GET /api/favorites
+
+Returns all saved favorite outfits, newest first. If a garment used by a favorite was later deleted, that slot has `"garment": null` and `"missing": true`.
+
+Response 200:
+
+```json
+{
+  "favorites": [
+    {
+      "id": 1,
+      "mode": "casual",
+      "created_at": "2026-12-28T12:00:00Z",
+      "items": [
+        {"slot": "top", "garment_id": 1, "garment": Garment, "missing": false},
+        {"slot": "bottom", "garment_id": 2, "garment": null, "missing": true}
+      ]
+    }
+  ]
+}
+```
+
+### POST /api/favorites
+
+Saves an outfit as a favorite.
+
+Body: `{"mode": "casual", "outfit": {"top": 1, "bottom": 2, "shoes": 3}}` (or with optional `"jacket"`). Values are garment IDs (integer).
+
+- 201: `{"id": 1, "favorite": Favorite}`
+- 400: invalid body, missing mode, or empty/invalid outfit slots
+
+### DELETE /api/favorites/{id}
+
+- 200: `{"deleted": 1}`
+- 404: `{"error": "favorite not found."}`
+
+### POST /api/scan
+
+Accepts `multipart/form-data` with a `photo` file field (same JPEG/PNG/GIF/WebP and 5 MB rules as photo upload). Calls the server-side Gemini vision tagger using `GEMINI_API_KEY` from the environment. Nothing is saved to the database.
+
+- 200: `{"suggestion": {"name": "White crew tee", "category": "top", "color": "white", "season": "summer", "modes": ["casual"]}}`
+- 400: missing or invalid image
+- 413: file larger than 5 MB
+- 429: rate limit exceeded (`{"error": "..."}`)
+- 502: invalid or failed model response (`{"error": "..."}`)
+- 503: `GEMINI_API_KEY` is not configured (`{"error": "..."}`)
+
+### App shell routes (PWA)
+
+| Route | Purpose |
+|---|---|
+| `GET /manifest.webmanifest` | Web app manifest for installability |
+| `GET /sw.js` | Root-scoped service worker (never caches `/api/*` or `/uploads/*`) |

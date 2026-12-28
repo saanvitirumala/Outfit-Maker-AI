@@ -150,6 +150,76 @@ fieldset { border: 0; margin-top: .75rem; }
 .weather-meta { color: var(--muted); margin: 0 !important; }
 .weather-warning { width: 100%; margin: 0 !important; }
 
+/* Photos, scan review, and favorites */
+.garment-photo { width: 100%; object-fit: cover; display: block; }
+.photo-field { margin-top: .75rem; }
+.photo-field input[type="file"] { padding: .45rem .6rem; }
+.photo-preview-row { display: flex; align-items: center; gap: 1rem; margin-top: .75rem; }
+#photo-preview { width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .28); }
+.scan-note { margin-top: .5rem; padding: .6rem .85rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); font-size: .92rem; }
+.scan-note.is-error { background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); }
+#favorites-status { margin-top: 1rem; color: var(--muted); }
+.favorites-list { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+.favorite-card { padding: 1.5rem; }
+.favorite-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.favorite-mode { text-transform: capitalize; }
+.favorite-date { font-size: .85rem; color: var(--muted); }
+.favorite-items { margin-top: 1rem; }
+.missing-item { opacity: .8; }
+.missing-swatch { background: repeating-linear-gradient(-45deg, var(--skeleton), var(--skeleton) 10px, transparent 10px, transparent 20px); }
+
+/* Expanded closet item preview */
+.card-trigger {
+  display: block; width: 100%; padding: 0; border: 0; background: none;
+  color: inherit; text-align: left; cursor: pointer; border-radius: 12px;
+}
+.preview-dialog {
+  width: min(100% - 2rem, 34rem);
+  padding: 1.5rem;
+}
+.close-btn {
+  position: absolute; top: .85rem; right: .85rem; z-index: 2;
+  width: 2.5rem; height: 2.5rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 90%, var(--text) 10%);
+  color: var(--text);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+  font-size: 1.5rem; line-height: 1;
+  transition: background var(--ease), transform var(--ease);
+}
+.close-btn:hover { background: color-mix(in srgb, var(--surface) 78%, var(--text) 22%); }
+.close-btn:active { transform: scale(.94); }
+.preview-media { margin-top: .25rem; }
+.preview-media .swatch {
+  height: min(50vh, 22rem);
+  margin-bottom: 1.25rem;
+  border-radius: 14px;
+}
+.preview-media .garment-photo {
+  object-fit: contain;
+  background: var(--bg);
+}
+#preview-title { font-size: clamp(1.4rem, 4vw, 1.85rem); padding-right: 2.75rem; overflow-wrap: anywhere; }
+.preview-details {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem; margin-top: 1.25rem;
+}
+.preview-details div {
+  padding: .7rem .9rem;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.preview-details dt {
+  font-size: .75rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--muted);
+}
+.preview-details dd {
+  margin-top: .2rem; font-weight: 500; color: var(--text);
+  text-transform: capitalize; overflow-wrap: anywhere;
+}
+.preview-actions { margin-top: 1.25rem; gap: .75rem; }
+
 /* Loading placeholders */
 .skeleton { pointer-events: none; }
 .skeleton-block { display: block; border-radius: 10px; background: var(--skeleton); animation: pulse 1.2s ease-in-out infinite alternate; }
@@ -184,8 +254,11 @@ fieldset { border: 0; margin-top: .75rem; }
 /* Mobile */
 @media (max-width: 480px) {
   .wrap { width: min(100% - 1.5rem, 62rem); }
-  .nav a { font-size: .85rem; padding: .7rem .4rem; }
+  .nav ul { gap: 0; }
+  .nav a { font-size: .8rem; padding: .7rem .32rem; }
+  .nav .brand { font-size: .9rem; }
   .outfit-controls { flex-direction: column; align-items: stretch; }
   .outfit-controls select { max-width: none; }
   .outfit-controls .button { width: 100%; }
+  .favorite-card { padding: 1rem; }
 }

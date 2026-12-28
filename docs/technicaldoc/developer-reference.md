@@ -66,18 +66,23 @@ Outfit Maker AI/
     .venv/                private Python environment
     app/
         closet.py         data model: Garment and Closet
-        database.py       SQLite storage helpers
+        database.py       SQLite storage helpers (garments, photo migration, favorites)
         outfits.py        outfit builder, color rules, seasons and jacket slot
+        photos.py         safe image validation, UUID filenames and file cleanup
+        tagger.py         Gemini vision AI photo tagger (injectable model_call)
         weather.py        Open-Meteo weather client (Albany, NY, no API key)
         web.py            Flask routes and JSON API
         main.py           terminal menu
         templates/        HTML pages (index.html, closet.html)
-        static/           plain CSS and vanilla JavaScript
+        static/           plain CSS, vanilla JS, PWA manifest, sw.js and icons
+        uploads/          uploaded garment photos (gitignored)
         test_closet.py    pytest tests for closet.py
         test_database.py  pytest tests for database.py
         test_outfits.py   pytest tests for outfits.py
+        test_photos.py    pytest tests for photos.py
+        test_tagger.py    offline pytest tests for tagger.py
         test_weather.py   offline pytest tests for weather.py
-        test_web.py       pytest tests for web.py (including /api/today)
+        test_web.py       pytest tests for web.py (including /api/today, photos, favorites, /api/scan, PWA)
         test_main.py      pytest tests for search filter parsing
         closet.json       saved JSON closet data (Project 1)
         closet.db         SQLite database used by the web app
@@ -243,6 +248,18 @@ Flask server serving the web UI (`GET /`, legacy `GET /closet`, and `GET /static
 - `GET /api/modes`
 - `GET /api/outfit?mode=...` (unchanged: ignores weather and omits jackets)
 - `GET /api/today?mode=...` (calls `get_weather()`, maps `temp_f` to seasons via `seasons_for_temp`, sets `include_jacket = temp_f < JACKET_TEMP_F`, and falls back gracefully without weather when `WeatherError` is raised)
+- `POST /api/garments/<id>/photo`, `DELETE /api/garments/<id>/photo`, `GET /uploads/<filename>` (validated JPEG/PNG/GIF/WebP uploads up to 5 MB with UUID filenames)
+- `GET /api/favorites`, `POST /api/favorites`, `DELETE /api/favorites/<id>` (handles deleted garments cleanly as `missing: true`)
+- `POST /api/scan` (uses `tagger.scan_garment` with server-side `GEMINI_API_KEY`; never saves before user confirmation)
+- `GET /manifest.webmanifest` and `GET /sw.js` (PWA shell; service worker never caches `/api/*` or `/uploads/*`)
+
+### photos.py
+
+Validates uploaded garment images by magic bytes (`JPEG`, `PNG`, `GIF`, `WebP`) and size limit (`MAX_PHOTO_BYTES = 5 MB`), saves them under generated UUID filenames in `app/uploads/` (gitignored), rejects path traversal with `is_safe_filename()`, and removes files on replace or garment delete.
+
+### tagger.py
+
+Calls the Gemini REST API (`gemini-2.5-flash` by default, overridable via `GEMINI_MODEL`) using `GEMINI_API_KEY` from the environment sent in the `x-goog-api-key` header (never in code, URLs, logs, or the browser). `scan_garment(image_bytes, mime_type, model_call=default_gemini_call)` accepts an injectable function so tests stay offline. Parses and cleans JSON suggestions (`name`, `category`, `color`, `season`, `modes`) without saving anything.
 
 ## 5. Data format: closet.json
 
@@ -259,9 +276,9 @@ The file is created by the first save. It is replaced by a SQLite database in Pr
 
 ## 6. Testing
 
-Tests live next to the code in the app folder: `test_closet.py` (32), `test_database.py` (17), `test_main.py` (3), `test_outfits.py` (26), `test_weather.py` (9), and `test_web.py` (31). Helpers such as `make_closet()`, `make_wardrobe()`, `make_two_top_wardrobe()`, and `make_database()` build sample data the tests share. Run all tests from `app/` with `pytest`.
+Tests live next to the code in the app folder: `test_closet.py` (32), `test_database.py` (17), `test_main.py` (3), `test_outfits.py` (26), `test_photos.py` (7), `test_tagger.py` (7), `test_weather.py` (9), and `test_web.py` (40). Helpers such as `make_closet()`, `make_wardrobe()`, `make_two_top_wardrobe()`, and `make_database()` build sample data the tests share. Run all tests from `app/` with `pytest`.
 
-The 118 tests cover closet search and mode handling, SQLite storage, search filter parsing, outfit building (including season filtering and optional jackets), offline weather parsing and error handling (using a fake `fetcher` with no network calls), and all Flask routes including `/api/today` (normal cool weather with jacket, warm weather without jacket, weather failure fallback, no matching outfit reason, and missing mode 400). The menu code in main.py has no automated tests.
+The 141 tests cover closet search and mode handling, SQLite storage and legacy `photo` column migration, search filter parsing, outfit building (including season filtering and optional jackets), photo validation/UUID naming/traversal blocking, offline AI tagger parsing and header-based key handling (never calling Gemini), offline weather parsing and error handling, and all Flask routes including `/api/today`, photo uploads, favorites with deleted garments, `/api/scan`, and PWA manifest/service worker/icons. The menu code in main.py has no automated tests.
 
 ## 7. Design decisions
 
@@ -314,7 +331,7 @@ The 118 tests cover closet search and mode handling, SQLite storage, search filt
 | Project 2 | Outfit rules engine with pytest | Complete |
 | Project 3 | Flask and SQLite closet web app (Deliveries 2–4) | Complete |
 | Project 4 | Weather API for the Today's Outfit card (Delivery 5) | Complete |
-| Project 5 | Photo tagging with a vision AI API | Planned |
+| Project 5 | Photo uploads, favorites, PWA, and Gemini photo scanning (Delivery 6) | Complete |
 | Integration | Combine all pieces into one web app | Planned |
 
 ### Project 1 checklist
@@ -355,6 +372,14 @@ The 118 tests cover closet search and mode handling, SQLite storage, search filt
 - [x] `GET /api/today?mode=` matching `docs/api-contract.md` with `/api/outfit` unchanged
 - [x] Tests for `/api/today` (normal weather, warm no-jacket, weather failure, no match, missing mode)
 - [x] Today's Outfit UI card showing weather, optional jacket, `weather_error`, and `null` outfit reason
+
+### Project 5 checklist
+
+- [x] Photo uploads with magic-byte validation, 5 MB limit, UUID filenames, and `.gitignore` rule for `app/uploads/`
+- [x] Legacy SQLite `photo` column migration preserving existing garments
+- [x] Favorites save, view, and remove (handling deleted garments as `"Item removed"`)
+- [x] Installable PWA: `manifest.webmanifest`, original `192×192` and `512×512` PNG icons, and root-scoped `sw.js` that never caches `/api/*` or `/uploads/*`
+- [x] `tagger.py` with injectable `model_call`, header-only `GEMINI_API_KEY`, offline tests, and `/api/scan` review-before-save flow
 
 ## 10. Glossary
 

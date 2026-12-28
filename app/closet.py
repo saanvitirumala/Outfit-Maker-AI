@@ -44,12 +44,13 @@ def find_new_modes(modes, known):
 
 class Garment:
     # Keep the display name as typed, but normalize searchable fields.
-    def __init__(self, name, category, color, season, modes=None, garment_id=None):
+    def __init__(self, name, category, color, season, modes=None, garment_id=None, photo=None):
         self.name = name
         self.category = category.lower()
         self.color = color.lower()
         self.season = season.lower()
         self.id = garment_id
+        self.photo = photo
         if modes is None:
             modes = []
         self.modes = [clean_mode(mode) for mode in modes]
