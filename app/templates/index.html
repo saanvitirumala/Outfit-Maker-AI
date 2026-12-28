@@ -34,11 +34,16 @@
     <section class="wrap section reveal" id="closet" aria-labelledby="closet-title">
       <h2 id="closet-title">Your closet</h2>
       <p class="lead">Everything you own, easy to find.</p>
-      <div class="grid" id="closet-grid">
-        <article class="card"><span class="swatch" style="--c:#e9e6df"></span><h3>Tops</h3><p>Tees, shirts and sweaters.</p></article>
-        <article class="card"><span class="swatch" style="--c:#41597a"></span><h3>Bottoms</h3><p>Jeans, trousers and skirts.</p></article>
-        <article class="card"><span class="swatch" style="--c:#9a6b4f"></span><h3>Shoes</h3><p>Sneakers, boots and more.</p></article>
+      <div class="filters" id="filters" role="search">
+        <input type="search" name="name" placeholder="Search by name" aria-label="Search by name">
+        <select name="category" aria-label="Category"><option value="">All categories</option><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select>
+        <input name="color" placeholder="Color" aria-label="Color">
+        <input name="season" placeholder="Season" aria-label="Season">
+        <select name="mode" id="mode-filter" aria-label="Mode"><option value="">All modes</option></select>
+        <button type="button" class="button" id="add">Add item</button>
       </div>
+      <p id="status" role="status"></p>
+      <div class="grid" id="closet-grid"></div>
     </section>
 
     <section class="wrap section reveal" id="outfit" aria-labelledby="outfit-title">
@@ -55,5 +60,19 @@
   </main>
 
   <footer class="wrap"><p>Outfit Maker</p></footer>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="garment-form">
+      <h3 id="editor-title">Add item</h3>
+      <label>Name <input name="name" required></label>
+      <label>Category <select name="category"><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select></label>
+      <label>Color <input name="color" required></label>
+      <label>Season <input name="season" required placeholder="all, summer, winter"></label>
+      <fieldset><legend>Modes</legend><div id="mode-boxes"></div></fieldset>
+      <label>New mode (optional) <input name="custom"></label>
+      <p id="form-error" role="alert"></p>
+      <div class="row"><button class="button">Save</button><button type="button" class="button quiet" id="cancel">Cancel</button></div>
+    </form>
+  </dialog>
+  <script src="/static/app.js" defer></script>
 </body>
 </html>
