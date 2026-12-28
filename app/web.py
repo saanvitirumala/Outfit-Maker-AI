@@ -1,7 +1,17 @@
+import os
 from pathlib import Path
 
-from flask import Flask, render_template, request, send_from_directory
+from flask import Flask, redirect, render_template, request, send_from_directory, session
 
+from auth import (
+    LoginRateLimiter,
+    check_password,
+    ensure_csrf_token,
+    get_app_password,
+    get_secret_key,
+    is_production,
+    is_valid_csrf,
+)
 from closet import CATEGORIES, clean_mode, garment_from_data
 from database import (
     add_favorite,
@@ -31,14 +41,33 @@ from photos import (
     validate_photo_bytes,
 )
 from tagger import TaggerError, scan_garment
-from weather import WeatherError, get_weather
+from weather import (
+    ALBANY_LAT,
+    ALBANY_LOCATION,
+    ALBANY_LON,
+    WeatherError,
+    get_weather,
+    search_cities,
+)
 
 
+BASE_DIR = Path(__file__).resolve().parent
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_PHOTO_BYTES + 1024 * 1024
-DATABASE_PATH = Path(__file__).parent / "closet.db"
-UPLOAD_DIR = Path(__file__).parent / "uploads"
+app.config["DEBUG"] = False
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = is_production()
+SECRET_KEY = get_secret_key()
+if SECRET_KEY:
+    app.secret_key = SECRET_KEY
+
+DATABASE_PATH = Path(os.environ.get("APP_DATABASE_PATH", BASE_DIR / "closet.db")).resolve()
+UPLOAD_DIR = Path(os.environ.get("APP_UPLOAD_DIR", BASE_DIR / "uploads")).resolve()
 FAVORITE_SLOT_ORDER = ["top", "bottom", "shoes", "jacket", "accessory"]
+PUBLIC_PATHS = {"/health", "/login", "/manifest.webmanifest", "/sw.js"}
+MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+login_limiter = LoginRateLimiter()
 
 
 def filter_value(name):
@@ -113,9 +142,129 @@ def uploaded_photo(filename):
     return send_from_directory(upload_path, filename)
 
 
+@app.before_request
+def protect_routes():
+    path = request.path
+    if path.startswith("/static/") or path in PUBLIC_PATHS:
+        if request.method == "POST" and path == "/login":
+            submitted_csrf = request.form.get("csrf_token", "")
+            if not is_valid_csrf(session, submitted_csrf):
+                return (
+                    render_template(
+                        "login.html",
+                        csrf_token=ensure_csrf_token(session),
+                        error="Security check failed. Refresh the page and try again.",
+                    ),
+                    403,
+                )
+        return None
+
+    if not session.get("authenticated"):
+        if path.startswith("/api/") or path.startswith("/uploads/"):
+            return {"error": "Sign in required."}, 401
+        return redirect("/login")
+
+    if request.method in MUTATING_METHODS:
+        submitted_csrf = (
+            request.headers.get("X-CSRF-Token")
+            or request.form.get("csrf_token")
+            or ""
+        )
+        if not is_valid_csrf(session, submitted_csrf):
+            return {
+                "error": "Security check failed. Refresh the page and try again."
+            }, 403
+    return None
+
+
+@app.route("/login", methods=["GET"])
+def login_page():
+    if session.get("authenticated"):
+        return redirect("/")
+    if is_production() and not app.secret_key:
+        return (
+            render_template(
+                "login.html",
+                csrf_token="",
+                error="Server is missing FLASK_SECRET_KEY. Ask the site owner to set it.",
+            ),
+            503,
+        )
+    if not get_app_password():
+        return (
+            render_template(
+                "login.html",
+                csrf_token=ensure_csrf_token(session),
+                error="Server is missing APP_PASSWORD. Set it in your environment to sign in.",
+            ),
+            503,
+        )
+    return render_template("login.html", csrf_token=ensure_csrf_token(session), error=None)
+
+
+@app.route("/login", methods=["POST"])
+def login_submit():
+    if is_production() and not app.secret_key:
+        return (
+            render_template(
+                "login.html",
+                csrf_token="",
+                error="Server is missing FLASK_SECRET_KEY. Ask the site owner to set it.",
+            ),
+            503,
+        )
+    configured_password = get_app_password()
+    if not configured_password:
+        return (
+            render_template(
+                "login.html",
+                csrf_token=ensure_csrf_token(session),
+                error="Server is missing APP_PASSWORD. Set it in your environment to sign in.",
+            ),
+            503,
+        )
+
+    client_key = request.remote_addr or "unknown"
+    blocked, retry_after = login_limiter.is_blocked(client_key)
+    if blocked:
+        minutes = max(1, (retry_after + 59) // 60)
+        return (
+            render_template(
+                "login.html",
+                csrf_token=ensure_csrf_token(session),
+                error=f"Too many failed attempts. Wait about {minutes} minute(s) and try again.",
+            ),
+            429,
+        )
+
+    submitted_password = request.form.get("password", "")
+    if not check_password(submitted_password, configured_password):
+        login_limiter.record_failure(client_key)
+        return (
+            render_template(
+                "login.html",
+                csrf_token=ensure_csrf_token(session),
+                error="Wrong password. Please try again.",
+            ),
+            401,
+        )
+
+    login_limiter.reset(client_key)
+    session.clear()
+    session["authenticated"] = True
+    ensure_csrf_token(session)
+    return redirect("/")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect("/login")
+
+
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template("index.html", csrf_token=ensure_csrf_token(session))
 
 
 @app.route("/health")
@@ -244,11 +393,51 @@ def api_outfit():
     }
 
 
+def parse_location_args():
+    raw_lat = filter_value("lat")
+    raw_lon = filter_value("lon")
+    raw_label = filter_value("location")
+
+    if raw_lat is None and raw_lon is None:
+        return ALBANY_LOCATION, ALBANY_LAT, ALBANY_LON
+    if raw_lat is None or raw_lon is None:
+        raise ValueError("Both lat and lon are required when setting a location.")
+
+    try:
+        lat = float(raw_lat)
+        lon = float(raw_lon)
+    except ValueError as error:
+        raise ValueError("lat and lon must be valid numbers.") from error
+
+    if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
+        raise ValueError("lat must be -90 to 90 and lon must be -180 to 180.")
+
+    label = raw_label[:120] if raw_label else f"{lat:.2f}, {lon:.2f}"
+    return label, lat, lon
+
+
+@app.route("/api/geocode")
+def api_geocode():
+    query = filter_value("q")
+    if query is None:
+        return {"error": "city query is required."}, 400
+    try:
+        results = search_cities(query)
+    except WeatherError as error:
+        return {"error": str(error)}, 502
+    return {"results": results}
+
+
 @app.route("/api/today")
 def api_today():
     mode = filter_value("mode")
     if mode is None:
         return {"error": "mode is required."}, 400
+
+    try:
+        location, latitude, longitude = parse_location_args()
+    except ValueError as error:
+        return {"error": str(error)}, 400
 
     mode = clean_mode(mode)
     closet = load_closet(DATABASE_PATH)
@@ -258,7 +447,11 @@ def api_today():
     weather_error = None
     include_jacket = False
     try:
-        weather = get_weather()
+        weather = get_weather(
+            location=location,
+            latitude=latitude,
+            longitude=longitude,
+        )
         seasons = seasons_for_temp(weather["temp_f"])
         include_jacket = weather["temp_f"] < JACKET_TEMP_F
     except WeatherError as error:

@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#41597a">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <title>Outfit Maker</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2">
+  <link rel="stylesheet" href="/static/styles.css?v=4">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -20,6 +21,12 @@
         <li><a href="#outfit">Outfit</a></li>
         <li><a href="#today">Today</a></li>
         <li><a href="#favorites">Favorites</a></li>
+        <li>
+          <form method="post" action="/logout" class="logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="nav-logout">Sign out</button>
+          </form>
+        </li>
       </ul>
     </nav>
   </header>
@@ -35,17 +42,48 @@
       <div class="drape" aria-hidden="true"><i></i><i></i><i></i></div>
     </section>
 
+    <section class="story-track" id="story" aria-label="Outfit Maker story">
+      <div class="story-viewport">
+        <canvas id="story-canvas" class="story-canvas" aria-hidden="true"></canvas>
+        <div class="story-copy">
+          <p class="story-kicker">Outfit Maker</p>
+          <p class="story-headline">A fresh perspective on what you own.</p>
+          <div class="story-callouts">
+            <article class="story-callout" data-story-callout data-start="0.1" data-end="0.3" aria-hidden="true">
+              <h2>Start with your closet.</h2>
+              <p>Every piece you own is a new possibility.</p>
+            </article>
+            <article class="story-callout" data-story-callout data-start="0.4" data-end="0.6" aria-hidden="true">
+              <h2>Dress for the day.</h2>
+              <p>Find combinations that fit the weather and the moment.</p>
+            </article>
+            <article class="story-callout" data-story-callout data-start="0.7" data-end="0.9" aria-hidden="true">
+              <h2>Keep the ones you love.</h2>
+              <p>Save favorite outfits and make getting dressed feel easy.</p>
+            </article>
+          </div>
+        </div>
+        <p id="story-frame-note" class="story-frame-note" role="status" hidden>
+          Preview artwork is shown until the image sequence is added.
+        </p>
+        <p class="story-progress" aria-hidden="true">Scroll to explore</p>
+      </div>
+    </section>
+
     <section class="wrap section reveal" id="closet" aria-labelledby="closet-title">
       <h2 id="closet-title">Your closet</h2>
       <p class="lead">Everything you own, easy to find.</p>
       <div class="filters" id="filters" role="search">
-        <input type="search" name="name" placeholder="Search by name" aria-label="Search by name">
+        <input type="search" name="name" placeholder="Search by name" aria-label="Search by name" enterkeyhint="search">
         <select name="category" aria-label="Category"><option value="">All categories</option><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select>
-        <input name="color" placeholder="Color" aria-label="Color">
-        <input name="season" placeholder="Season" aria-label="Season">
+        <input name="color" list="color-options" placeholder="Color" aria-label="Color">
+        <input name="season" list="season-options" placeholder="Season" aria-label="Season">
         <select name="mode" id="mode-filter" aria-label="Mode"><option value="">All modes</option></select>
+      </div>
+      <div class="filter-actions">
         <button type="button" class="button" id="add">Add item</button>
         <button type="button" class="button quiet" id="scan-photo">Scan photo</button>
+        <button type="button" class="link" id="clear-filters" hidden>Clear filters</button>
         <input type="file" id="scan-input" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
       </div>
       <p id="status" role="status"></p>
@@ -70,6 +108,22 @@
     <section class="wrap section reveal" id="today" aria-labelledby="today-title">
       <h2 id="today-title">Today’s outfit</h2>
       <p class="lead">Chosen for the weather outside.</p>
+      <div class="location-bar">
+        <p class="location-current">Location: <strong id="current-location-label">Albany, NY</strong></p>
+        <div class="location-actions">
+          <button type="button" class="button quiet small-btn" id="use-my-location">Use my location</button>
+          <button type="button" class="link" id="toggle-location-search" aria-expanded="false" aria-controls="location-panel">Change location</button>
+        </div>
+      </div>
+      <div id="location-panel" class="card location-panel" hidden>
+        <form id="city-search-form" class="city-search-form">
+          <input type="search" id="city-query" placeholder="Search a city (e.g. Boston)" aria-label="Search city" enterkeyhint="search">
+          <button type="submit" class="button small-btn" id="city-search-btn">Search</button>
+          <button type="button" class="link" id="reset-location">Reset to Albany, NY</button>
+        </form>
+        <p id="location-status" role="status"></p>
+        <ul id="city-results" class="city-results"></ul>
+      </div>
       <div class="outfit-controls">
         <select id="today-mode" aria-label="Today's outfit mode">
           <option value="">Loading modes…</option>
@@ -98,9 +152,11 @@
       <p id="scan-note" class="scan-note" role="status" hidden></p>
       <label>Name <input name="name" required></label>
       <label>Category <select name="category"><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select></label>
-      <label>Color <input name="color" required></label>
-      <label>Season <input name="season" required placeholder="all, summer, winter"></label>
+      <label>Color <input name="color" list="color-options" required placeholder="e.g. black, white, navy"></label>
+      <label>Season <input name="season" list="season-options" required placeholder="all, summer, fall, spring, winter"></label>
+      <p class="field-help">Use all, any, summer, fall, spring, or winter for weather matching. Other season values may not match weather-based outfits.</p>
       <fieldset><legend>Modes</legend><div id="mode-boxes"></div></fieldset>
+      <p class="field-help">Choose the occasions this item works for. Items without a mode won’t be included in generated outfits.</p>
       <label>New mode (optional, comma-separated) <input name="custom"></label>
       <div class="photo-field">
         <label for="garment-photo">Photo (optional, max 5 MB)</label>
@@ -129,6 +185,27 @@
       <button type="button" class="button quiet" id="preview-delete">Delete</button>
     </div>
   </dialog>
-  <script src="/static/app.js?v=2" defer></script>
+  <datalist id="color-options">
+    <option value="black"></option>
+    <option value="white"></option>
+    <option value="gray"></option>
+    <option value="navy"></option>
+    <option value="blue"></option>
+    <option value="beige"></option>
+    <option value="tan"></option>
+    <option value="cream"></option>
+    <option value="brown"></option>
+    <option value="red"></option>
+    <option value="green"></option>
+    <option value="pink"></option>
+  </datalist>
+  <datalist id="season-options">
+    <option value="all"></option>
+    <option value="summer"></option>
+    <option value="fall"></option>
+    <option value="spring"></option>
+    <option value="winter"></option>
+  </datalist>
+  <script src="/static/app.js?v=4" defer></script>
 </body>
 </html>

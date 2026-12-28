@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#41597a">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <title>Sign in · Outfit Maker</title>
+  <link rel="stylesheet" href="/static/styles.css?v=3">
+</head>
+<body>
+  <main class="login-wrap">
+    <section class="card login-card" aria-labelledby="login-title">
+      <h1 id="login-title" class="login-title">Outfit Maker</h1>
+      <p class="lead">Sign in to view your closet and saved outfits.</p>
+
+      {% if error %}
+      <p class="scan-note is-error" role="alert">{{ error }}</p>
+      {% endif %}
+
+      <form method="post" action="/login" class="login-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          autofocus
+        >
+        <button type="submit" class="button login-button">Sign in</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

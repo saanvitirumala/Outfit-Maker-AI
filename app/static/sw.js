@@ -1,8 +1,7 @@
-const CACHE_NAME = "outfit-maker-shell-v2";
+const CACHE_NAME = "outfit-maker-shell-v4";
 const SHELL_ASSETS = [
-  "/",
-  "/static/styles.css?v=2",
-  "/static/app.js?v=2",
+  "/static/styles.css?v=4",
+  "/static/app.js?v=4",
   "/static/icon-192.png",
   "/static/icon-512.png",
   "/manifest.webmanifest",
@@ -35,29 +34,21 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never serve stale API data or user uploads from cache.
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/uploads/")) {
+  // Never cache API data, user photos, or authenticated/auth pages.
+  if (
+    url.pathname.startsWith("/static/sequence/") ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/uploads/") ||
+    url.pathname === "/login" ||
+    url.pathname === "/logout" ||
+    url.pathname === "/closet" ||
+    url.pathname === "/"
+  ) {
     event.respondWith(fetch(request));
     return;
   }
 
-  // Network-first for HTML pages so updates show up immediately, falling back to cache offline.
-  if (request.mode === "navigate" || url.pathname === "/") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match("/"))
-    );
-    return;
-  }
-
-  // Network-first for static app shell assets so edits always load fresh, with offline fallback.
+  // Network-first for static shell assets so edits load fresh, with offline fallback.
   event.respondWith(
     fetch(request)
       .then((response) => {

@@ -2,6 +2,9 @@ import io
 import sqlite3
 from pathlib import Path
 
+import pytest
+
+import auth
 import web
 
 from closet import Garment
@@ -12,6 +15,50 @@ from web import app
 
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+
+
+class AuthTestClient:
+    """Thin wrapper that sends the session CSRF token on mutating requests."""
+
+    def __init__(self, client, csrf_token):
+        self._client = client
+        self._csrf = csrf_token
+
+    def _with_csrf(self, kwargs):
+        headers = dict(kwargs.pop("headers", {}) or {})
+        headers.setdefault("X-CSRF-Token", self._csrf)
+        kwargs["headers"] = headers
+        return kwargs
+
+    def get(self, *args, **kwargs):
+        return self._client.get(*args, **kwargs)
+
+    def post(self, *args, **kwargs):
+        return self._client.post(*args, **self._with_csrf(kwargs))
+
+    def put(self, *args, **kwargs):
+        return self._client.put(*args, **self._with_csrf(kwargs))
+
+    def delete(self, *args, **kwargs):
+        return self._client.delete(*args, **self._with_csrf(kwargs))
+
+
+@pytest.fixture(autouse=True)
+def signed_in_client(monkeypatch):
+    monkeypatch.setenv("APP_PASSWORD", "test-password")
+    monkeypatch.delenv("PRODUCTION", raising=False)
+    monkeypatch.delenv("PYTHONANYWHERE_DOMAIN", raising=False)
+
+    orig_test_client = app.test_client
+
+    def make_authed_client(*args, **kwargs):
+        client = orig_test_client(*args, **kwargs)
+        with client.session_transaction() as sess:
+            sess["authenticated"] = True
+            token = auth.ensure_csrf_token(sess)
+        return AuthTestClient(client, token)
+
+    monkeypatch.setattr(app, "test_client", make_authed_client)
 
 
 def make_database(tmp_path, monkeypatch, garments):
@@ -391,7 +438,7 @@ def test_api_today_returns_weather_seasons_and_jacket(tmp_path, monkeypatch):
     jacket = Garment("Black jacket", "jacket", "black", "fall", modes=["casual"])
     make_database(tmp_path, monkeypatch, [top, bottom, shoes, jacket])
     fake_weather = {"temp_f": 58.2, "raining": False, "location": "Albany, NY"}
-    monkeypatch.setattr(web, "get_weather", lambda: fake_weather)
+    monkeypatch.setattr(web, "get_weather", lambda **_kwargs: fake_weather)
 
     response = app.test_client().get("/api/today?mode=casual")
 
@@ -421,7 +468,7 @@ def test_api_today_omits_jacket_when_warm(tmp_path, monkeypatch):
     monkeypatch.setattr(
         web,
         "get_weather",
-        lambda: {"temp_f": 75.0, "raining": False, "location": "Albany, NY"},
+        lambda **_kwargs: {"temp_f": 75.0, "raining": False, "location": "Albany, NY"},
     )
 
     response = app.test_client().get("/api/today?mode=casual")
@@ -440,7 +487,7 @@ def test_api_today_weather_failure_falls_back_without_weather(tmp_path, monkeypa
     ]
     make_database(tmp_path, monkeypatch, garments)
 
-    def fail_weather():
+    def fail_weather(**_kwargs):
         raise WeatherError("Weather service unavailable.")
 
     monkeypatch.setattr(web, "get_weather", fail_weather)
@@ -465,7 +512,7 @@ def test_api_today_no_matching_outfit_returns_reason(tmp_path, monkeypatch):
     ]
     make_database(tmp_path, monkeypatch, garments)
     fake_weather = {"temp_f": 30.0, "raining": True, "location": "Albany, NY"}
-    monkeypatch.setattr(web, "get_weather", lambda: fake_weather)
+    monkeypatch.setattr(web, "get_weather", lambda **_kwargs: fake_weather)
 
     response = app.test_client().get("/api/today?mode=casual")
     data = response.get_json()
@@ -485,6 +532,61 @@ def test_api_today_requires_mode(tmp_path, monkeypatch):
 
     assert response.status_code == 400
     assert response.get_json()["error"]
+
+
+def test_api_today_accepts_custom_location_and_validates_coords(tmp_path, monkeypatch):
+    garments = [
+        Garment("White tee", "top", "white", "summer", modes=["casual"]),
+        Garment("Blue jeans", "bottom", "blue", "all", modes=["casual"]),
+        Garment("White sneakers", "shoes", "white", "summer", modes=["casual"]),
+    ]
+    make_database(tmp_path, monkeypatch, garments)
+    seen = {}
+
+    def fake_weather(location=None, latitude=None, longitude=None):
+        seen["location"] = location
+        seen["latitude"] = latitude
+        seen["longitude"] = longitude
+        return {"temp_f": 72.0, "raining": False, "location": location}
+
+    monkeypatch.setattr(web, "get_weather", fake_weather)
+    client = app.test_client()
+
+    res = client.get("/api/today?mode=casual&lat=42.3584&lon=-71.0598&location=Boston,%20MA")
+    assert res.status_code == 200
+    assert seen == {
+        "location": "Boston, MA",
+        "latitude": 42.3584,
+        "longitude": -71.0598,
+    }
+    assert res.get_json()["weather"]["location"] == "Boston, MA"
+
+    # Reject incomplete or out-of-range coordinates
+    assert client.get("/api/today?mode=casual&lat=42.35").status_code == 400
+    assert client.get("/api/today?mode=casual&lat=999&lon=-71").status_code == 400
+
+
+def test_api_geocode_searches_and_validates_query(monkeypatch):
+    monkeypatch.setattr(
+        web,
+        "search_cities",
+        lambda q: [
+            {
+                "name": q,
+                "region": "Massachusetts",
+                "country": "United States",
+                "label": f"{q}, Massachusetts, United States",
+                "lat": 42.3584,
+                "lon": -71.0598,
+            }
+        ],
+    )
+    client = app.test_client()
+
+    assert client.get("/api/geocode").status_code == 400
+    res = client.get("/api/geocode?q=Boston")
+    assert res.status_code == 200
+    assert res.get_json()["results"][0]["label"] == "Boston, Massachusetts, United States"
 
 
 def test_legacy_database_migrates_photo_column(tmp_path, monkeypatch):

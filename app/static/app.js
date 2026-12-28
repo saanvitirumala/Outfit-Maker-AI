@@ -15,6 +15,17 @@ const saveTodayFavBtn = $("save-today-fav");
 const todayWeather = $("today-weather");
 const todayStatus = $("today-status");
 const todayResult = $("today-result");
+const currentLocationLabel = $("current-location-label");
+const useMyLocationBtn = $("use-my-location");
+const toggleLocationSearchBtn = $("toggle-location-search");
+const locationPanel = $("location-panel");
+const citySearchForm = $("city-search-form");
+const cityQueryInput = $("city-query");
+const citySearchBtn = $("city-search-btn");
+const resetLocationBtn = $("reset-location");
+const locationStatus = $("location-status");
+const cityResults = $("city-results");
+const clearFiltersBtn = $("clear-filters");
 const favoritesStatus = $("favorites-status");
 const favoritesList = $("favorites-list");
 const scanPhotoBtn = $("scan-photo");
@@ -31,6 +42,11 @@ const previewEditBtn = $("preview-edit");
 const previewDeleteBtn = $("preview-delete");
 const toast = $("toast");
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const LOCATION_STORAGE_KEY = "outfit_maker_location_v1";
+const DEFAULT_LOCATION = { label: "Albany, NY", lat: null, lon: null };
+const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || "";
+let locationStorageUnavailable = false;
+let savedLocation = loadSavedLocation();
 let modes = [];
 let editingId = null;
 let lastFocused = null;
@@ -47,13 +63,55 @@ let latest = 0;
 let outfitLatest = 0;
 let todayLatest = 0;
 
+function loadSavedLocation() {
+  try {
+    const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_LOCATION };
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.label === "string" &&
+      typeof parsed.lat === "number" &&
+      typeof parsed.lon === "number"
+    ) {
+      return { label: parsed.label, lat: parsed.lat, lon: parsed.lon };
+    }
+  } catch {
+    locationStorageUnavailable = true;
+  }
+  return { ...DEFAULT_LOCATION };
+}
+
+function saveLocation(loc) {
+  savedLocation = { ...loc };
+  currentLocationLabel.textContent = savedLocation.label;
+  try {
+    if (savedLocation.lat === null || savedLocation.lon === null) {
+      localStorage.removeItem(LOCATION_STORAGE_KEY);
+    } else {
+      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(savedLocation));
+    }
+    return true;
+  } catch {
+    locationStorageUnavailable = true;
+    return false;
+  }
+}
+
 async function api(url, method = "GET", body) {
   const isFormData = body instanceof FormData;
+  const headers = {};
+  if (body && !isFormData) headers["Content-Type"] = "application/json";
+  if (method !== "GET" && CSRF_TOKEN) headers["X-CSRF-Token"] = CSRF_TOKEN;
   const response = await fetch(url, {
     method,
-    headers: body && !isFormData ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
+  if (response.status === 401) {
+    window.location.href = "/login";
+    throw new Error("Please sign in again.");
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data.error || "Something went wrong. Try again.");
@@ -170,9 +228,14 @@ function setStatus(node, text, isError = false) {
 async function load(modesError = "") {
   const request = ++latest;
   const query = new URLSearchParams();
+  let hasFilters = false;
   filters.querySelectorAll("[name]").forEach((field) => {
-    if (field.value.trim()) query.set(field.name, field.value.trim());
+    if (field.value.trim()) {
+      query.set(field.name, field.value.trim());
+      hasFilters = true;
+    }
   });
+  clearFiltersBtn.hidden = !hasFilters;
   grid.setAttribute("aria-busy", "true");
   if (!grid.children.length) showLoadingCards(grid, 3);
   setStatus($("status"), "Loading closet…");
@@ -182,7 +245,9 @@ async function load(modesError = "") {
     grid.replaceChildren(...garments.map(card));
     const countText = garments.length
       ? `${garments.length} ${garments.length === 1 ? "item" : "items"}`
-      : "No items found. Change the filters or add one.";
+      : hasFilters
+        ? "No items match your filters. Try clearing them."
+        : "Your closet is empty. Add your first item or scan a photo to get started.";
     setStatus(
       $("status"),
       modesError ? `${countText} (Could not load modes: ${modesError})` : countText,
@@ -279,6 +344,11 @@ async function requestToday() {
   setStatus(todayStatus, "Checking weather and building today’s outfit…");
   try {
     const query = new URLSearchParams({ mode });
+    if (savedLocation.lat !== null && savedLocation.lon !== null) {
+      query.set("lat", savedLocation.lat);
+      query.set("lon", savedLocation.lon);
+      query.set("location", savedLocation.label);
+    }
     const data = await api(`/api/today?${query}`);
     if (request !== todayLatest) return;
     renderWeatherSummary(data);
@@ -687,11 +757,354 @@ function setupScrollReveal() {
   });
 }
 
+function setupStorySequence() {
+  const track = $("story");
+  const canvas = $("story-canvas");
+  const note = $("story-frame-note");
+  if (!track || !canvas || !note) return;
+
+  const context = canvas.getContext("2d");
+  if (!context) return;
+
+  const callouts = [...track.querySelectorAll("[data-story-callout]")];
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frameCount = 120;
+  const frames = [];
+  let sequenceReady = false;
+  let targetProgress = 0;
+  let currentProgress = 0;
+  let frameRequest = 0;
+  let lastFrameTime = 0;
+  let observer = null;
+  let destroyed = false;
+
+  function clamp(value) {
+    return Math.max(0, Math.min(1, value));
+  }
+
+  function frameUrl(index) {
+    return `/static/sequence/frame_${String(index + 1).padStart(4, "0")}.webp`;
+  }
+
+  function drawPlaceholder(progress) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    context.clearRect(0, 0, width, height);
+
+    const scale = Math.min(width / 900, height / 560);
+    const drift = (progress - 0.5) * 28;
+    context.save();
+    context.translate(width / 2, height / 2);
+    context.scale(scale, scale);
+
+    function garment(color, x, y, angle) {
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      context.shadowColor = "rgba(26, 34, 45, .16)";
+      context.shadowBlur = 28;
+      context.shadowOffsetY = 16;
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(-58, -150);
+      context.lineTo(-132, -112);
+      context.lineTo(-208, -42);
+      context.lineTo(-166, 12);
+      context.lineTo(-126, -20);
+      context.lineTo(-126, 158);
+      context.quadraticCurveTo(0, 177, 126, 158);
+      context.lineTo(126, -20);
+      context.lineTo(166, 12);
+      context.lineTo(208, -42);
+      context.lineTo(132, -112);
+      context.lineTo(58, -150);
+      context.quadraticCurveTo(0, -104, -58, -150);
+      context.closePath();
+      context.fill();
+      context.restore();
+    }
+
+    garment("#c99b7d", -115 - drift, 10, -0.11);
+    garment("#b9c8dc", 115 + drift, -2, 0.11);
+    garment("#41597a", 0, -18, Math.sin(progress * Math.PI) * 0.025);
+    context.restore();
+  }
+
+  function drawFrame(progress) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    if (!sequenceReady) {
+      drawPlaceholder(progress);
+      return;
+    }
+
+    const image = frames[Math.round(progress * (frameCount - 1))];
+    const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+    const drawWidth = image.naturalWidth * scale;
+    const drawHeight = image.naturalHeight * scale;
+    context.clearRect(0, 0, width, height);
+    context.drawImage(image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+  }
+
+  function updateCallouts(progress) {
+    for (const callout of callouts) {
+      if (reducedMotion) {
+        callout.classList.add("is-active");
+        callout.setAttribute("aria-hidden", "false");
+        continue;
+      }
+      const start = Number(callout.dataset.start);
+      const end = Number(callout.dataset.end);
+      const fade = Math.min(0.06, (end - start) / 3);
+      const opacity = Math.min(
+        clamp((progress - start) / fade),
+        clamp((end - progress) / fade)
+      );
+      callout.style.opacity = opacity;
+      callout.style.transform = `translateY(${(1 - opacity) * 14}px)`;
+      callout.classList.toggle("is-active", opacity > 0.01);
+      callout.setAttribute("aria-hidden", opacity > 0.01 ? "false" : "true");
+    }
+  }
+
+  function getProgress() {
+    if (reducedMotion) return 0;
+    const distance = track.offsetHeight - window.innerHeight;
+    if (distance <= 0) return 0;
+    return clamp(-track.getBoundingClientRect().top / distance);
+  }
+
+  function render() {
+    drawFrame(currentProgress);
+    updateCallouts(currentProgress);
+  }
+
+  function tick(now) {
+    const elapsed = lastFrameTime ? now - lastFrameTime : 16;
+    lastFrameTime = now;
+    const smoothing = 1 - Math.exp(-elapsed / 500);
+    currentProgress += (targetProgress - currentProgress) * smoothing;
+    render();
+    if (Math.abs(targetProgress - currentProgress) > 0.001 && !destroyed) {
+      frameRequest = requestAnimationFrame(tick);
+    } else {
+      currentProgress = targetProgress;
+      render();
+      frameRequest = 0;
+      lastFrameTime = 0;
+    }
+  }
+
+  function requestRender() {
+    targetProgress = getProgress();
+    if (!frameRequest) frameRequest = requestAnimationFrame(tick);
+  }
+
+  function resizeCanvas() {
+    const bounds = canvas.getBoundingClientRect();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(bounds.width * ratio));
+    canvas.height = Math.max(1, Math.round(bounds.height * ratio));
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    render();
+  }
+
+  function preloadSequence() {
+    const first = new Image();
+    first.decoding = "async";
+    first.onload = () => {
+      const pending = Array.from({ length: frameCount - 1 }, (_, index) =>
+        new Promise((resolve) => {
+          const image = new Image();
+          image.decoding = "async";
+          image.onload = () => resolve(image);
+          image.onerror = () => resolve(null);
+          image.src = frameUrl(index + 1);
+        })
+      );
+      Promise.all(pending).then((remaining) => {
+        if (destroyed) return;
+        if (remaining.some((image) => !image)) {
+          note.hidden = false;
+          return;
+        }
+        frames.push(first, ...remaining);
+        sequenceReady = true;
+        note.hidden = true;
+        render();
+      });
+    };
+    first.onerror = () => {
+      if (!destroyed) note.hidden = false;
+    };
+    first.src = frameUrl(0);
+  }
+
+  function onPageHide() {
+    destroyed = true;
+    if (frameRequest) cancelAnimationFrame(frameRequest);
+    if (observer) observer.disconnect();
+    window.removeEventListener("scroll", requestRender);
+    window.removeEventListener("resize", resizeCanvas);
+    window.removeEventListener("pagehide", onPageHide);
+  }
+
+  resizeCanvas();
+  targetProgress = getProgress();
+  currentProgress = targetProgress;
+  render();
+  window.addEventListener("scroll", requestRender, { passive: true });
+  window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("pagehide", onPageHide);
+
+  if (reducedMotion) {
+    updateCallouts(0);
+  } else if ("IntersectionObserver" in window) {
+    observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        preloadSequence();
+      }
+    }, { rootMargin: "200px 0px" });
+    observer.observe(track);
+  } else {
+    preloadSequence();
+  }
+}
+
+function openLocationPanel() {
+  locationPanel.hidden = false;
+  toggleLocationSearchBtn.setAttribute("aria-expanded", "true");
+  cityQueryInput.focus();
+}
+
+function closeLocationPanel() {
+  locationPanel.hidden = true;
+  toggleLocationSearchBtn.setAttribute("aria-expanded", "false");
+  cityResults.replaceChildren();
+  setStatus(locationStatus, "");
+}
+
+function handleUseMyLocation() {
+  if (!("geolocation" in navigator)) {
+    openLocationPanel();
+    setStatus(locationStatus, "Your browser cannot share location. Search for a city instead.", true);
+    return;
+  }
+  useMyLocationBtn.disabled = true;
+  const originalText = useMyLocationBtn.textContent;
+  useMyLocationBtn.textContent = "Locating…";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      useMyLocationBtn.disabled = false;
+      useMyLocationBtn.textContent = originalText;
+      const persisted = saveLocation({
+        label: "Your location",
+        lat: Number(pos.coords.latitude.toFixed(4)),
+        lon: Number(pos.coords.longitude.toFixed(4)),
+      });
+      closeLocationPanel();
+      notify(
+        persisted
+          ? "Updated weather to your location."
+          : "Location updated, but this browser couldn't remember it.",
+        persisted ? "success" : "error"
+      );
+      if (todayMode.value) requestToday();
+    },
+    (err) => {
+      useMyLocationBtn.disabled = false;
+      useMyLocationBtn.textContent = originalText;
+      openLocationPanel();
+      const message =
+        err.code === 1
+          ? "Location permission was denied. Search for a city below instead."
+          : "Could not get your location right now. Search for a city below instead.";
+      setStatus(locationStatus, message, true);
+    },
+    { timeout: 10000 }
+  );
+}
+
+async function handleCitySearch(event) {
+  event.preventDefault();
+  const q = cityQueryInput.value.trim();
+  if (!q) {
+    setStatus(locationStatus, "Type a city name first.", true);
+    cityQueryInput.focus();
+    return;
+  }
+  citySearchBtn.disabled = true;
+  setStatus(locationStatus, "Searching cities…");
+  cityResults.replaceChildren();
+  try {
+    const { results } = await api(`/api/geocode?${new URLSearchParams({ q })}`);
+    if (!results.length) {
+      setStatus(locationStatus, `No cities found for "${q}". Try another spelling.`);
+      return;
+    }
+    setStatus(locationStatus, "Choose your city:");
+    cityResults.replaceChildren(
+      ...results.map((city) => {
+        const li = make("li");
+        const pick = make("button", city.label, "city-choice");
+        pick.type = "button";
+        pick.addEventListener("click", () => {
+          const persisted = saveLocation({ label: city.label, lat: city.lat, lon: city.lon });
+          closeLocationPanel();
+          notify(
+            persisted
+              ? `Location set to ${city.label}.`
+              : `Location set to ${city.label}, but this browser couldn't remember it.`,
+            persisted ? "success" : "error"
+          );
+          if (todayMode.value) requestToday();
+        });
+        li.append(pick);
+        return li;
+      })
+    );
+  } catch (error) {
+    setStatus(locationStatus, error.message, true);
+  } finally {
+    citySearchBtn.disabled = false;
+  }
+}
+
 let timer;
 filters.addEventListener("input", () => {
   clearTimeout(timer);
   timer = setTimeout(load, 250);
 });
+clearFiltersBtn.addEventListener("click", () => {
+  filters.querySelectorAll("[name]").forEach((field) => {
+    field.value = "";
+  });
+  load();
+});
+useMyLocationBtn.addEventListener("click", handleUseMyLocation);
+toggleLocationSearchBtn.addEventListener("click", () => {
+  if (locationPanel.hidden) openLocationPanel();
+  else closeLocationPanel();
+});
+citySearchForm.addEventListener("submit", handleCitySearch);
+resetLocationBtn.addEventListener("click", () => {
+  const persisted = saveLocation(DEFAULT_LOCATION);
+  closeLocationPanel();
+  notify(
+    persisted
+      ? "Reset weather location to Albany, NY."
+      : "Albany selected for now, but this browser couldn't remember the change.",
+    persisted ? "success" : "error"
+  );
+  if (todayMode.value) requestToday();
+});
+currentLocationLabel.textContent = savedLocation.label;
+if (locationStorageUnavailable) {
+  notify("Couldn't read the saved location in this browser. Using Albany for now.", "error");
+}
 $("add").addEventListener("click", () => openEditor());
 scanPhotoBtn.addEventListener("click", () => scanInput.click());
 scanInput.addEventListener("change", () => handleScanFile(scanInput.files[0]));
@@ -773,6 +1186,7 @@ if ("serviceWorker" in navigator) {
   });
 }
 setupScrollReveal();
+setupStorySequence();
 refresh().then(() => {
   if (todayMode.value) requestToday();
 });

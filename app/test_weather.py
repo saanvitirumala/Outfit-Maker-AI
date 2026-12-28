@@ -3,7 +3,14 @@ from urllib.error import URLError
 
 import pytest
 
-from weather import ALBANY_LOCATION, WeatherError, build_url, get_weather
+from weather import (
+    ALBANY_LOCATION,
+    WeatherError,
+    build_geocoding_url,
+    build_url,
+    get_weather,
+    search_cities,
+)
 
 
 def make_payload(temp_f=58.2, rain=0.0, precipitation=0.0):
@@ -86,3 +93,48 @@ def test_get_weather_raises_weather_error_when_rain_missing():
     payload = json.dumps({"current": {"temperature_2m": 60.0}})
     with pytest.raises(WeatherError, match="missing rain information"):
         get_weather(fetcher=lambda _url: payload)
+
+
+def test_build_geocoding_url_encodes_city():
+    url = build_geocoding_url("New York")
+    assert "geocoding-api.open-meteo.com/v1/search" in url
+    assert "name=New+York" in url
+
+
+def test_search_cities_returns_formatted_results():
+    payload = json.dumps(
+        {
+            "results": [
+                {
+                    "name": "Boston",
+                    "admin1": "Massachusetts",
+                    "country": "United States",
+                    "latitude": 42.3584,
+                    "longitude": -71.0598,
+                }
+            ]
+        }
+    )
+
+    results = search_cities("Boston", fetcher=lambda _url: payload)
+
+    assert results == [
+        {
+            "name": "Boston",
+            "region": "Massachusetts",
+            "country": "United States",
+            "label": "Boston, Massachusetts, United States",
+            "lat": 42.3584,
+            "lon": -71.0598,
+        }
+    ]
+
+
+def test_search_cities_handles_empty_results_and_errors():
+    assert search_cities("Nowhere", fetcher=lambda _url: "{}") == []
+
+    with pytest.raises(WeatherError, match="City name is required"):
+        search_cities("   ", fetcher=lambda _url: "{}")
+
+    with pytest.raises(WeatherError, match="Could not search"):
+        search_cities("Boston", fetcher=lambda _url: (_ for _ in ()).throw(URLError("offline")))

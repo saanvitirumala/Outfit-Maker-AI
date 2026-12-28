@@ -69,6 +69,14 @@ Each call may return a different outfit. Call it again to shuffle.
 
 Same as `/api/outfit`, but chosen for the current weather. The outfit may also include a `jacket` when it is cool.
 
+Optional query parameters:
+
+- `lat`: latitude from `-90` to `90` (must be paired with `lon`)
+- `lon`: longitude from `-180` to `180` (must be paired with `lat`)
+- `location`: display name for the chosen place (used with `lat`/`lon`; defaults to formatted coordinates if omitted)
+
+When `lat` and `lon` are omitted, weather defaults to **Albany, NY**.
+
 ```json
 {
   "weather": {"temp_f": 58.2, "raining": false, "location": "Albany, NY"},
@@ -82,7 +90,15 @@ Same as `/api/outfit`, but chosen for the current weather. The outfit may also i
 - If the weather service is unavailable, `weather` and `seasons` are `null`, `weather_error` holds a message, and the outfit is chosen without weather.
 - When `outfit` is `null`, `reason` explains why.
 - `jacket` appears in `outfit` only when one was chosen.
-- 400 if `mode` is missing.
+- 400 if `mode` is missing, or if `lat`/`lon` are incomplete or out of range.
+
+### GET /api/geocode?q=boston
+
+Searches for matching cities using Open-Meteo's free Geocoding API (no API key).
+
+- 200: `{"results": [{"name": "Boston", "region": "Massachusetts", "country": "United States", "label": "Boston, Massachusetts, United States", "lat": 42.3584, "lon": -71.0598}]}`
+- 400: `{"error": "city query is required."}`
+- 502: `{"error": "..."}` when the geocoding service cannot be reached or returns invalid data.
 
 ## Available in Project 5
 
@@ -160,4 +176,32 @@ Accepts `multipart/form-data` with a `photo` file field (same JPEG/PNG/GIF/WebP 
 | Route | Purpose |
 |---|---|
 | `GET /manifest.webmanifest` | Web app manifest for installability |
-| `GET /sw.js` | Root-scoped service worker (never caches `/api/*` or `/uploads/*`) |
+| `GET /sw.js` | Root-scoped service worker (never caches `/api/*`, `/uploads/*`, `/login`, or `/closet`) |
+
+## Authentication and security
+
+All pages (`/` and `/closet`), API routes (`/api/*`), and uploaded photos (`/uploads/*`) require a signed-in session. Only `/health`, `/login`, `/static/*`, `/manifest.webmanifest`, and `/sw.js` are public.
+
+- Unauthenticated page requests (`GET /`, `GET /closet`) redirect (`302`) to `/login`.
+- Unauthenticated API or photo requests (`/api/*`, `/uploads/*`) return `401 {"error": "Sign in required."}`.
+- `POST`, `PUT`, `PATCH`, and `DELETE` requests require a valid CSRF token via the `X-CSRF-Token` header (API calls) or `csrf_token` form field (HTML forms), returning `403` when missing or invalid.
+- Password (`APP_PASSWORD`) and session key (`FLASK_SECRET_KEY`) come from server environment variables. Never put them in code, Git, logs, or the browser.
+- Debug mode is off in production (`DEBUG = False`).
+
+### GET /login
+
+Shows the password sign-in page and sets a session CSRF token.
+
+### POST /login
+
+Accepts `application/x-www-form-urlencoded` with `password` and `csrf_token`.
+
+- 302: redirects to `/` on success.
+- 401: renders `/login` with a plain error message when the password is wrong.
+- 403: invalid or missing CSRF token.
+- 429: too many failed attempts (5 failures per 15 minutes per IP).
+- 503: `APP_PASSWORD` (or `FLASK_SECRET_KEY` in production) is not configured on the server.
+
+### POST /logout
+
+Clears the signed-in session (requires a valid `csrf_token` form field or `X-CSRF-Token` header) and redirects (`302`) to `/login`.

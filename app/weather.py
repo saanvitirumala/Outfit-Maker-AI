@@ -8,6 +8,7 @@ ALBANY_LOCATION = "Albany, NY"
 ALBANY_LAT = 42.6526
 ALBANY_LON = -73.7562
 OPEN_METEO_ENDPOINT = "https://api.open-meteo.com/v1/forecast"
+GEOCODING_ENDPOINT = "https://geocoding-api.open-meteo.com/v1/search"
 
 
 class WeatherError(RuntimeError):
@@ -62,6 +63,68 @@ def parse_weather(raw_json, location=ALBANY_LOCATION):
         "raining": rain > 0 or precipitation > 0,
         "location": location,
     }
+
+
+def build_geocoding_url(query, count=5):
+    params = urlencode(
+        {
+            "name": query,
+            "count": count,
+            "language": "en",
+            "format": "json",
+        }
+    )
+    return f"{GEOCODING_ENDPOINT}?{params}"
+
+
+def parse_geocoding(raw_json):
+    try:
+        data = json.loads(raw_json)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise WeatherError("Location search returned invalid JSON.") from error
+
+    if not isinstance(data, dict):
+        raise WeatherError("Location search data was invalid.")
+
+    raw_results = data.get("results") or []
+    if not isinstance(raw_results, list):
+        raise WeatherError("Location search data was invalid.")
+
+    results = []
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        lat = item.get("latitude")
+        lon = item.get("longitude")
+        if not isinstance(name, str) or not _is_number(lat) or not _is_number(lon):
+            continue
+        region = item.get("admin1") if isinstance(item.get("admin1"), str) else ""
+        country = item.get("country") if isinstance(item.get("country"), str) else ""
+        parts = [part for part in (name.strip(), region.strip(), country.strip()) if part]
+        results.append(
+            {
+                "name": name.strip(),
+                "region": region.strip(),
+                "country": country.strip(),
+                "label": ", ".join(parts),
+                "lat": float(lat),
+                "lon": float(lon),
+            }
+        )
+    return results
+
+
+def search_cities(query, fetcher=fetch_url, count=5):
+    cleaned = query.strip() if isinstance(query, str) else ""
+    if not cleaned:
+        raise WeatherError("City name is required.")
+    url = build_geocoding_url(cleaned, count=count)
+    try:
+        raw_json = fetcher(url)
+    except (OSError, URLError) as error:
+        raise WeatherError(f"Could not search for cities: {error}") from error
+    return parse_geocoding(raw_json)
 
 
 def get_weather(
