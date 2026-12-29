@@ -1,3 +1,4 @@
+// DOM references and shared state
 const $ = (id) => document.getElementById(id);
 const grid = $("closet-grid");
 const filters = $("filters");
@@ -63,6 +64,7 @@ let latest = 0;
 let outfitLatest = 0;
 let todayLatest = 0;
 
+// Restore a coordinate-based location only when browser storage is available and valid.
 function loadSavedLocation() {
   try {
     const raw = localStorage.getItem(LOCATION_STORAGE_KEY);
@@ -99,6 +101,7 @@ function saveLocation(loc) {
 }
 
 async function api(url, method = "GET", body) {
+  // FormData is handled directly so photo uploads retain their multipart boundary.
   const isFormData = body instanceof FormData;
   const headers = {};
   if (body && !isFormData) headers["Content-Type"] = "application/json";
@@ -225,6 +228,7 @@ function setStatus(node, text, isError = false) {
   node.classList.toggle("is-error", isError);
 }
 
+// Closet loading
 async function load(modesError = "") {
   const request = ++latest;
   const query = new URLSearchParams();
@@ -302,6 +306,7 @@ async function loadModes() {
   return "";
 }
 
+// Today's weather-aware outfit
 function renderWeatherSummary(data) {
   const parts = [];
   if (data.weather) {
@@ -393,6 +398,7 @@ function outfitCard(slot, garment) {
   return item;
 }
 
+// Preserve deleted garments with a clear placeholder in saved favorites.
 function missingFavoriteItemCard(slot) {
   const item = make("article", "", "card missing-item");
   item.append(
@@ -428,6 +434,7 @@ function favoriteCard(favorite) {
   return wrap;
 }
 
+// Favorites loading and mutations
 async function loadFavorites() {
   setStatus(favoritesStatus, "Loading favorites…");
   favoritesList.setAttribute("aria-busy", "true");
@@ -537,6 +544,7 @@ function clearPreviewUrl() {
   }
 }
 
+// Local photo preview state
 function showPhotoPreview(src) {
   photoPreview.src = src;
   photoPreviewRow.hidden = false;
@@ -547,6 +555,7 @@ function hidePhotoPreview() {
   photoPreviewRow.hidden = true;
 }
 
+// A new file is kept locally until the garment save successfully completes.
 function setPendingPhoto(file) {
   clearPreviewUrl();
   pendingPhotoFile = file || null;
@@ -557,6 +566,7 @@ function setPendingPhoto(file) {
   }
 }
 
+// Garment editor also supports scanned suggestions and existing-photo removal.
 function openEditor(garment, suggestion = null, initialPhotoFile = null, noteText = "", noteIsError = false) {
   lastFocused = document.activeElement;
   form.reset();
@@ -736,6 +746,7 @@ async function handleScanFile(file) {
   }
 }
 
+// Progressive reveal fallback for browsers without CSS view timelines.
 function setupScrollReveal() {
   const supportsViewTimeline = CSS.supports && CSS.supports("animation-timeline: view()");
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -757,6 +768,7 @@ function setupScrollReveal() {
   });
 }
 
+// Scroll-driven artwork sequence; canvas placeholder remains when frames are unavailable.
 function setupStorySequence() {
   const track = $("story");
   const canvas = $("story-canvas");
@@ -974,6 +986,7 @@ function setupStorySequence() {
   }
 }
 
+// Location controls
 function openLocationPanel() {
   locationPanel.hidden = false;
   toggleLocationSearchBtn.setAttribute("aria-expanded", "true");
@@ -1073,6 +1086,7 @@ async function handleCitySearch(event) {
   }
 }
 
+// UI event wiring
 let timer;
 filters.addEventListener("input", () => {
   clearTimeout(timer);

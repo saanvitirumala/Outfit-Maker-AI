@@ -1,3 +1,4 @@
+// Cache only app-shell assets; API and authenticated page responses stay live.
 const CACHE_NAME = "outfit-maker-shell-v4";
 const SHELL_ASSETS = [
   "/static/styles.css?v=4",
