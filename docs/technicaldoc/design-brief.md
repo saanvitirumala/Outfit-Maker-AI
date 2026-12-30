@@ -34,11 +34,16 @@ A clean, flowy, user-friendly interface in the style of apple.com. Match the sty
 - Closet, outfit builder and Today's Outfit.
 - Photo uploads, photo scanning with a review screen, and favorites.
 - Installable app.
+- A password sign-in page in the same style.
 
 Planned:
 
 - Weather for the user's location, with city search if location is denied. Albany is the default.
-- A password login page in the same style.
+- A scroll intro with shirts revolving on a carousel hanger stand. Scrolling and dragging turn it.
+- Outfits shown on a simple original mannequin, or stacked jacket, top, bottom, shoes.
+- A heart button on each outfit. Filled means saved to Favorites.
+- A color wheel for garment color, with an editable color name.
+- A compact closet: category tabs, filters tucked away, smaller cards.
 
 ## Scope for AI sessions
 

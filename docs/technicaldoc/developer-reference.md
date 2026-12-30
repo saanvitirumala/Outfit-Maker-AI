@@ -1,6 +1,6 @@
 # Outfit Maker Developer Reference
 
-By Saanvi. Last updated December 28, 2026.
+By Saanvi. Last updated December 30, 2026.
 
 This is a living reference for the Outfit Maker app. It records what exists, how it works, and why it was built that way. It is updated after each piece of the project is finished.
 
@@ -62,10 +62,11 @@ From the project root in PowerShell:
 .venv\Scripts\Activate.ps1
 cd app
 $env:GEMINI_API_KEY="your-key-here"
+$env:APP_PASSWORD="choose-a-password"
 flask --app web run --debug
 ```
 
-Open `http://127.0.0.1:5000/`. The key is only needed for photo scanning and lasts for that terminal. Never commit it. Use debug mode only on your own computer.
+Open `http://127.0.0.1:5000/`. The app now has a sign-in page at `/login` and needs `APP_PASSWORD`. The Gemini key is only needed for photo scanning. Both settings last for that terminal only. Never commit them. Use debug mode only on your own computer.
 
 ### Notes on the environment
 
@@ -332,7 +333,9 @@ The 141 tests cover closet search and mode handling, SQLite storage and legacy `
 - Accessories are not included in outfits yet.
 - The color rule uses a short fixed list of neutrals. It does not know that some bright colors go together.
 - `build_outfit` builds every combination, which grows quickly for a very large closet.
-- There is no login yet, so the app should not be put online.
+- The login has not been reviewed for public use. Check it before putting the app online.
+- Reported: the outfit builder can say there are no casual garments when some were added. Cause not yet found.
+- Reported: built outfits have no heart button for favoriting.
 - Weather location is currently fixed to Albany, NY.
 - The menu code in main.py has no automated tests.
 - Rain status is displayed in the Today's Outfit card, but does not yet filter for waterproof garments or umbrellas.
@@ -347,7 +350,7 @@ The 141 tests cover closet search and mode handling, SQLite storage and legacy `
 | Project 4 | Weather API for the Today's Outfit card (Delivery 5) | Complete |
 | Project 5 | Photo uploads, favorites, PWA, and Gemini photo scanning (Delivery 6) | Complete |
 | Integration | Combine all pieces into one web app | Planned |
-| Next | Weather for any location, friendlier UI, password login, PythonAnywhere deployment | Planned |
+| Next | Weather for any location, friendlier UI, login review, PythonAnywhere deployment, new intro and outfit UI | In progress |
 
 ### Project 1 checklist
 
@@ -396,12 +399,19 @@ The 141 tests cover closet search and mode handling, SQLite storage and legacy `
 - [x] Installable PWA: `manifest.webmanifest`, original `192×192` and `512×512` PNG icons, and root-scoped `sw.js` that never caches `/api/*` or `/uploads/*`
 - [x] `tagger.py` with injectable `model_call`, header-only `GEMINI_API_KEY`, offline tests, and `/api/scan` review-before-save flow
 
-### Next checklist (planned, not built)
+### Next checklist (not confirmed as built)
 
 - [ ] Browser location with city search fallback, Albany as the default
 - [ ] First-time user review: empty states, error messages, forms and phone layout
-- [ ] Password login, CSRF protection, login attempt limit and debug off in production
+- [x] Password sign-in page using `APP_PASSWORD`
+- [ ] Confirm CSRF protection, login attempt limit and debug off in production
 - [ ] Deploy to PythonAnywhere after checking that Open-Meteo and Gemini are allowed, then add `requirements.txt`
+- [ ] Intro: shirts revolving on a carousel hanger stand, one change per sentence
+- [ ] Fix the outfit builder's missing-garment message
+- [ ] Show built outfits on a mannequin or stacked vertically
+- [ ] Heart button on built and Today's outfits, saved to Favorites
+- [ ] Color wheel when adding or editing a garment
+- [ ] Cleaner, less bulky closet layout
 
 ## 10. Glossary
 
