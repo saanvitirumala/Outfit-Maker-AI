@@ -1,8 +1,9 @@
 // Cache only app-shell assets; API and authenticated page responses stay live.
-const CACHE_NAME = "outfit-maker-shell-v4";
+// Keep the shell cache version aligned with the asset URLs below.
+const CACHE_NAME = "outfit-maker-shell-v9";
 const SHELL_ASSETS = [
-  "/static/styles.css?v=4",
-  "/static/app.js?v=4",
+  "/static/styles.css?v=9",
+  "/static/app.js?v=9",
   "/static/icon-192.png",
   "/static/icon-512.png",
   "/manifest.webmanifest",

@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
   <title>Outfit Maker</title>
-  <link rel="stylesheet" href="/static/styles.css?v=4">
+  <link rel="stylesheet" href="/static/styles.css?v=9">
 </head>
 <body>
   <!-- Skip link and primary navigation -->
@@ -47,29 +47,87 @@
     <!-- Scroll-driven feature story -->
     <section class="story-track" id="story" aria-label="Outfit Maker story">
       <div class="story-viewport">
-        <canvas id="story-canvas" class="story-canvas" aria-hidden="true"></canvas>
+        <!-- Keep the rack artwork decorative; the story copy remains readable to assistive technology. -->
+        <div class="rack-stage" id="rack-stage" aria-hidden="true">
+          <div class="rack-stand">
+            <span class="rack-ring"></span>
+            <span class="rack-pole"></span>
+            <span class="rack-base"></span>
+          </div>
+          <div class="rack-orbit">
+            <div class="rack-item" data-rack-item data-slot-angle="0" style="--slot-angle: 0deg">
+              <svg class="rack-shirt" viewBox="0 0 220 270" focusable="false">
+                <path class="rack-hook" d="M110 34c-8-11 0-22 8-22 7 0 10 8 6 13"/>
+                <path class="rack-wire" d="m110 35-68 39 12 12 56-32 56 32 12-12-68-39"/>
+                <path class="garment-shape shirt-blue" d="m83 88-35 14-22 44 29 12 15-27v104h80V131l15 27 29-12-22-44-35-14q-27 21-54 0z"/>
+              </svg>
+            </div>
+            <div class="rack-item" data-rack-item data-slot-angle="60" style="--slot-angle: 60deg">
+              <svg class="rack-shirt" viewBox="0 0 220 270" focusable="false">
+                <path class="rack-hook" d="M110 34c-8-11 0-22 8-22 7 0 10 8 6 13"/>
+                <path class="rack-wire" d="m110 35-68 39 12 12 56-32 56 32 12-12-68-39"/>
+                <path class="garment-shape jacket-rust" d="M82 88 48 102 26 146l29 12 15-27v104h80V131l15 27 29-12-22-44-34-14-12 14-16-14-16 14z"/>
+                <path class="garment-trim trim-rust" d="m94 102 16 19 16-19m-16 19v114"/>
+                <circle class="garment-button trim-rust" cx="110" cy="145" r="2.5"/>
+                <circle class="garment-button trim-rust" cx="110" cy="174" r="2.5"/>
+                <circle class="garment-button trim-rust" cx="110" cy="203" r="2.5"/>
+              </svg>
+            </div>
+            <div class="rack-item" data-rack-item data-slot-angle="120" style="--slot-angle: 120deg">
+              <svg class="rack-shirt" viewBox="0 0 220 270" focusable="false">
+                <path class="rack-hook" d="M110 34c-8-11 0-22 8-22 7 0 10 8 6 13"/>
+                <path class="rack-wire" d="m110 35-68 39 12 12 56-32 56 32 12-12-68-39"/>
+                <path class="garment-shape dress-rose" d="M82 88 94 100 110 112 126 100 138 88l22 14-8 39-15-8 6 22 31 80H46l31-80 6-22-15 8-8-39z"/>
+                <path class="garment-trim trim-rose" d="m94 100 16 12 16-12m-48 67q32 12 64 0"/>
+              </svg>
+            </div>
+            <div class="rack-item" data-rack-item data-slot-angle="180" style="--slot-angle: 180deg">
+              <svg class="rack-shirt" viewBox="0 0 220 270" focusable="false">
+                <path class="rack-hook" d="M110 34c-8-11 0-22 8-22 7 0 10 8 6 13"/>
+                <path class="rack-wire" d="m110 35-68 39 12 12 56-32 56 32 12-12-68-39"/>
+                <path class="garment-shape jacket-cream" d="M80 88 48 101 22 150l31 13 15-30v102h84V133l15 30 31-13-26-49-32-13-14 15-16-15-16 15z"/>
+                <path class="garment-trim trim-cream" d="m94 101 16 20 16-20m-16 20v114m-37-48h18v20m45-20h18v20"/>
+              </svg>
+            </div>
+            <div class="rack-item" data-rack-item data-slot-angle="240" style="--slot-angle: 240deg">
+              <svg class="rack-shirt" viewBox="0 0 220 270" focusable="false">
+                <path class="rack-hook" d="M110 34c-8-11 0-22 8-22 7 0 10 8 6 13"/>
+                <path class="rack-wire" d="m110 35-68 39 12 12 56-32 56 32 12-12-68-39"/>
+                <path class="garment-shape dress-sage" d="M83 88 98 101 110 110 122 101 137 88l14 10-6 45-13-5 8 20 30 77H55l30-77 8-20-13 5-6-45z"/>
+                <path class="garment-trim trim-sage" d="m98 101 12 9 12-9m-37 57q25 10 50 0"/>
+              </svg>
+            </div>
+            <div class="rack-item" data-rack-item data-slot-angle="300" style="--slot-angle: 300deg">
+              <svg class="rack-shirt" viewBox="0 0 220 270" focusable="false">
+                <path class="rack-hook" d="M110 34c-8-11 0-22 8-22 7 0 10 8 6 13"/>
+                <path class="rack-wire" d="m110 35-68 39 12 12 56-32 56 32 12-12-68-39"/>
+                <path class="garment-shape jacket-navy" d="M81 88 47 102 26 149l30 12 14-27v101h80V134l14 27 30-12-21-47-34-14-13 15-16-15-16 15z"/>
+                <path class="garment-trim trim-navy" d="m94 101 16 20 16-20m-16 20v114"/>
+                <circle class="garment-button trim-navy" cx="110" cy="151" r="2.5"/>
+                <circle class="garment-button trim-navy" cx="110" cy="185" r="2.5"/>
+              </svg>
+            </div>
+          </div>
+        </div>
         <div class="story-copy">
           <p class="story-kicker">Outfit Maker</p>
           <p class="story-headline">A fresh perspective on what you own.</p>
           <div class="story-callouts">
-            <article class="story-callout" data-story-callout data-start="0.1" data-end="0.3" aria-hidden="true">
+            <article class="story-callout" data-story-callout data-story-index="0">
               <h2>Start with your closet.</h2>
               <p>Every piece you own is a new possibility.</p>
             </article>
-            <article class="story-callout" data-story-callout data-start="0.4" data-end="0.6" aria-hidden="true">
+            <article class="story-callout" data-story-callout data-story-index="1">
               <h2>Dress for the day.</h2>
               <p>Find combinations that fit the weather and the moment.</p>
             </article>
-            <article class="story-callout" data-story-callout data-start="0.7" data-end="0.9" aria-hidden="true">
+            <article class="story-callout" data-story-callout data-story-index="2">
               <h2>Keep the ones you love.</h2>
               <p>Save favorite outfits and make getting dressed feel easy.</p>
             </article>
           </div>
         </div>
-        <p id="story-frame-note" class="story-frame-note" role="status" hidden>
-          Preview artwork is shown until the image sequence is added.
-        </p>
-        <p class="story-progress" aria-hidden="true">Scroll to explore</p>
+        <p class="story-progress" aria-hidden="true">Scroll or drag to browse</p>
       </div>
     </section>
 
@@ -77,12 +135,25 @@
     <section class="wrap section reveal" id="closet" aria-labelledby="closet-title">
       <h2 id="closet-title">Your closet</h2>
       <p class="lead">Everything you own, easy to find.</p>
-      <div class="filters" id="filters" role="search">
-        <input type="search" name="name" placeholder="Search by name" aria-label="Search by name" enterkeyhint="search">
-        <select name="category" aria-label="Category"><option value="">All categories</option><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select>
-        <input name="color" list="color-options" placeholder="Color" aria-label="Color">
-        <input name="season" list="season-options" placeholder="Season" aria-label="Season">
-        <select name="mode" id="mode-filter" aria-label="Mode"><option value="">All modes</option></select>
+      <div class="closet-filters" id="filters" role="search">
+        <div class="search-row">
+          <input type="search" name="name" placeholder="Search your closet" aria-label="Search by name" enterkeyhint="search">
+          <button type="button" class="button quiet" id="toggle-filters" aria-expanded="false" aria-controls="filter-panel">Filters</button>
+        </div>
+        <div class="category-tabs" id="category-tabs" role="group" aria-label="Closet category">
+          <button type="button" class="category-tab is-active" data-category="" aria-pressed="true">All</button>
+          <button type="button" class="category-tab" data-category="top" aria-pressed="false">Tops</button>
+          <button type="button" class="category-tab" data-category="bottom" aria-pressed="false">Bottoms</button>
+          <button type="button" class="category-tab" data-category="shoes" aria-pressed="false">Shoes</button>
+          <button type="button" class="category-tab" data-category="jacket" aria-pressed="false">Jackets</button>
+          <button type="button" class="category-tab" data-category="accessory" aria-pressed="false">Accessories</button>
+        </div>
+        <div class="filter-panel" id="filter-panel" hidden>
+          <select name="category" aria-label="Category"><option value="">All categories</option><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select>
+          <input name="color" list="color-options" placeholder="Color" aria-label="Color">
+          <input name="season" list="season-options" placeholder="Season" aria-label="Season">
+          <select name="mode" id="mode-filter" aria-label="Mode"><option value="">All modes</option></select>
+        </div>
       </div>
       <div class="filter-actions">
         <button type="button" class="button" id="add">Add item</button>
@@ -91,7 +162,8 @@
         <input type="file" id="scan-input" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
       </div>
       <p id="status" role="status"></p>
-      <div class="grid" id="closet-grid"></div>
+      <div class="grid closet-grid" id="closet-grid"></div>
+      <button type="button" class="button quiet show-more" id="show-more" hidden>Show more</button>
     </section>
 
     <!-- Manual outfit builder -->
@@ -99,15 +171,23 @@
       <h2 id="outfit-title">Build an outfit</h2>
       <p class="lead">Pick a mode and get a top, bottom and shoes that work.</p>
       <div class="outfit-controls">
-        <select id="outfit-mode" aria-label="Outfit mode">
+        <select id="outfit-mode" aria-label="Outfit mode" hidden>
           <option value="">Loading modes…</option>
         </select>
+        <div class="mode-pills" id="outfit-mode-pills" role="group" aria-label="Outfit mode"></div>
         <button type="button" class="button" id="build-outfit" disabled>Build outfit</button>
         <button type="button" class="button quiet" id="shuffle-outfit" hidden>Shuffle</button>
-        <button type="button" class="button quiet" id="save-outfit-fav" hidden>Save favorite</button>
       </div>
       <p id="outfit-status" role="status"></p>
-      <div class="grid outfit-grid" id="outfit-result"></div>
+      <div id="outfit-diagnosis" class="outfit-diagnosis" hidden></div>
+      <!-- Keep the favorite action beside the outfit it applies to. -->
+      <div id="outfit-display" class="built-outfit" hidden>
+        <div class="built-outfit-header">
+          <h3 id="outfit-display-title">Your outfit</h3>
+          <button type="button" class="favorite-toggle" id="save-outfit-fav" aria-label="Save outfit to favorites" aria-pressed="false">♡</button>
+        </div>
+        <div id="outfit-result" class="outfit-result"></div>
+      </div>
     </section>
 
     <!-- Weather-aware daily outfit and location controls -->
@@ -131,15 +211,21 @@
         <ul id="city-results" class="city-results"></ul>
       </div>
       <div class="outfit-controls">
-        <select id="today-mode" aria-label="Today's outfit mode">
+        <select id="today-mode" aria-label="Today's outfit mode" hidden>
           <option value="">Loading modes…</option>
         </select>
+        <div class="mode-pills" id="today-mode-pills" role="group" aria-label="Today's outfit mode"></div>
         <button type="button" class="button" id="load-today" disabled>Get today’s outfit</button>
-        <button type="button" class="button quiet" id="save-today-fav" hidden>Save favorite</button>
       </div>
       <div id="today-weather" class="card weather-summary" hidden></div>
       <p id="today-status" role="status"></p>
-      <div class="grid outfit-grid" id="today-result"></div>
+      <div id="today-display" class="built-outfit today-built-outfit" hidden>
+        <div class="built-outfit-header">
+          <h3>Today’s look</h3>
+          <button type="button" class="favorite-toggle" id="save-today-fav" aria-label="Save today’s outfit to favorites" aria-pressed="false">♡</button>
+        </div>
+        <div class="grid outfit-grid" id="today-result"></div>
+      </div>
     </section>
 
     <!-- Saved outfit list -->
@@ -159,7 +245,18 @@
       <p id="scan-note" class="scan-note" role="status" hidden></p>
       <label>Name <input name="name" required></label>
       <label>Category <select name="category"><option>top</option><option>bottom</option><option>shoes</option><option>jacket</option><option>accessory</option></select></label>
-      <label>Color <input name="color" list="color-options" required placeholder="e.g. black, white, navy"></label>
+      <label>Color name <input name="color" list="color-options" required placeholder="Choose a color or type one"></label>
+      <div class="color-picker">
+        <canvas id="color-wheel" class="color-wheel" width="220" height="220" role="slider" tabindex="0" aria-label="Color wheel hue and saturation" aria-valuemin="0" aria-valuemax="359" aria-valuenow="215" aria-valuetext="Blue, hue 215 degrees, saturation 60 percent"></canvas>
+        <label class="brightness-control" for="color-brightness">Brightness
+          <input id="color-brightness" type="range" min="10" max="90" value="50">
+        </label>
+        <div class="color-preview" aria-live="polite">
+          <span id="color-preview-swatch" class="color-preview-swatch" aria-hidden="true"></span>
+          <span id="color-name-preview">Type a color name or choose from the wheel.</span>
+        </div>
+        <p class="field-help">The wheel suggests the nearest color name. You can type over it.</p>
+      </div>
       <label>Season <input name="season" list="season-options" required placeholder="all, summer, fall, spring, winter"></label>
       <p class="field-help">Use all, any, summer, fall, spring, or winter for weather matching. Other season values may not match weather-based outfits.</p>
       <fieldset><legend>Modes</legend><div id="mode-boxes"></div></fieldset>
@@ -213,6 +310,6 @@
     <option value="spring"></option>
     <option value="winter"></option>
   </datalist>
-  <script src="/static/app.js?v=4" defer></script>
+  <script src="/static/app.js?v=9" defer></script>
 </body>
 </html>
